@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "@fpe/web",
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "^0.550.0",
+    "@tailwindcss/vite": "^4",
+    "tailwindcss": "^4"
+  }
+}

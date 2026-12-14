@@ -1,0 +1,771 @@
+import { createRoot } from 'react-dom/client'
+import { useState, useEffect, useRef } from 'react'
+import {
+  Square,
+  Cpu,
+  PanelLeft,
+  PanelRight,
+  SquarePen,
+  ChevronDown,
+  ChevronRight,
+  FolderOpen,
+  ArrowUp,
+  FileCode2,
+  MessageSquare,
+  Plus,
+  ArrowUpRight,
+  X,
+  FlaskConical,
+  Check,
+  Copy,
+  Terminal,
+  Layers,
+  ScanLine,
+  CircuitBoard,
+} from 'lucide-react'
+import {
+  snapshot,
+  message,
+  type Message,
+  type Snapshot,
+  type Citation,
+} from '../../../packages/contracts/src/index.ts'
+import './style.css'
+import {Workbench} from './Workbench.tsx'
+import { Explorer } from './Explorer.tsx'
+import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
+const emptyPlan: ContextPlan = { items: [], budget: 6000, intent: 'auto' }
+
+async function request(path: string, body?: unknown, mock = true) {
+  const r = await fetch(
+    '/api/v1/' + path,
+    body
+      ? {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-FPE-Action':'user', 'X-FPE': mock ? 'mock' : 'local',
+            'Idempotency-Key': crypto.randomUUID(),
+          },
+          body: JSON.stringify(body),
+        }
+      : {},
+  )
+  const json = await r.json()
+  if (!r.ok) throw Error(json.error?.message ?? '请求失败')
+  return json.data
+}
+function App() {
+  const [store, setStore] = useState<Snapshot>({
+    cursor: 0,
+    projects: [],
+    sessions: [],
+    mock: true,
+  })
+  const [sid, setSid] = useState(location.hash.slice(1))
+  const [project, setProject] = useState('prj13')
+  const [mode, setMode] = useState<'chat' | 'build'>('chat')
+  const [messages, setMessages] = useState<Message[]>([])
+  const [draft, setDraft] = useState('')
+  const [left, setLeft] = useState(window.innerWidth >= 960)
+  const [right, setRight] = useState(false)
+  const [reference, setReference] = useState<Citation>()
+  const [busy, setBusy] = useState(false)
+  const [online, setOnline] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const bottom = useRef<HTMLDivElement>(null)
+  const current = store.sessions.find((s) => s.id === sid)
+  const pid = current?.projectId ?? project
+  const kind = current?.mode ?? mode
+  const drafts = useRef(new Map<string, string>())
+  const draftKey = sid || pid + kind
+  const options = store.projects.find((p) => p.id === pid)
+  const [preview, setPreview] = useState<Omit<Citation, 'id'>>()
+  const [estimate, setEstimate] = useState('')
+  const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
+  const [panel,setPanel]=useState('')
+  const [explorer, setExplorer] = useState('')
+  const [compare, setCompare] = useState<Citation>()
+  const [attached, setAttached] = useState(false)
+  const last = messages.at(-1)
+  const running = last?.streaming
+  const pending = store.requests?.filter((r) => r.sessionId === sid) ?? []
+  useEffect(() => {
+    let stale = false
+    setPlan({ ...emptyPlan, items: [] })
+    if (sid && !store.mock)
+      request('sessions/' + encodeURIComponent(sid) + '/context')
+        .then((p) => {
+          if (!stale) setPlan(p)
+        })
+        .catch(() => {})
+    setAttached(false)
+    setPreview(undefined)
+    if (!store.mock && !sid)
+      request('projects/' + pid + '/context')
+        .then((v) => {
+          if (!stale) setPreview(v)
+        })
+        .catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [pid, sid, store.mock])
+  useEffect(() => {
+    setEstimate('')
+    if (store.mock || (!plan.items.length&&!plan.knowledge?.length) || running) return
+    let stale = false
+    const timer = setTimeout(() => {
+      request(
+        'projects/' + pid + '/preview',
+        {
+          context: plan,
+          text: draft,
+          sessionId: sid || undefined,
+          include: attached,
+        },
+        false,
+      )
+        .then((m) => {
+          if (!stale)
+            setEstimate(
+              '估算 ' +
+                m.estimate +
+                ' / ' +
+                m.budget +
+                (m.omitted.length
+                  ? ' · ' + m.omitted.map((v: any) => v.reason).join('、')
+                  : ''),
+            )
+        })
+        .catch((e) => {
+          if (!stale) setEstimate(e.message)
+        })
+    }, 350)
+    return () => {
+      stale = true
+      clearTimeout(timer)
+    }
+  }, [plan, pid, sid, draft, attached, running, store.mock])
+  const prompts = [
+    ['工程概览', '工程的顶层和器件是什么？', Layers],
+    ['约束检查', 'XDC 约束文件在哪里？', ScanLine],
+    ...(store.mock && pid === 'prj13'
+      ? [['仿真判据', '仲裁器仿真如何判定通过？', FlaskConical]]
+      : []),
+  ] as const
+  function select(id: string, p = pid, m = kind) {
+    if (sid !== id) setMessages([])
+    setProject(p)
+    setMode(m)
+    setSid(id)
+    location.hash = id
+    setReference(undefined)
+    setRight(false)
+    setError('')
+    if (innerWidth < 960) setLeft(false)
+    input.current?.focus()
+  }
+  useEffect(() => {
+    const onHash = () => {
+      if (location.hash.slice(1) !== sid) select(location.hash.slice(1))
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if(e.isComposing||document.querySelector('dialog[open]'))return
+      if(e.ctrlKey&&e.key.toLowerCase()==='k'&&!store.mock){e.preventDefault();setPanel('任务')}
+      if (e.key === 'Escape') {
+        setRight(false)
+        if (innerWidth < 960) setLeft(false)
+      }
+      if (e.ctrlKey && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setLeft((l) => !l)
+      }
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault()
+        setRight((r) => !r)
+      }
+    }
+    window.addEventListener('hashchange', onHash)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('keydown', onKey)
+    }
+  })
+  useEffect(() => {
+    let live = true,
+      stream: EventSource | undefined
+    async function refresh() {
+      const data = snapshot.parse(await request('bootstrap'))
+      if (!live) return
+      setStore((prev) => (data.cursor >= prev.cursor ? data : prev))
+      if (!stream) {
+        stream = new EventSource('/api/v1/events?after=' + data.cursor)
+        stream.onopen = () => setOnline(true)
+        stream.onerror = () => setOnline(false)
+        for (const key of [
+          'project.changed',
+          'session.created',
+          'turn.message',
+          'turn.delta',
+          'turn.finished',
+          'approval.changed',
+          'reset.required',
+        ])
+          stream.addEventListener(key, () =>
+            refresh().catch(() => setOnline(false)),
+          )
+      }
+    }
+    refresh().catch(() => setError('连接失败，请刷新页面'))
+    return () => {
+      live = false
+      stream?.close()
+    }
+  }, [])
+  useEffect(() => {
+    setDraft(drafts.current.get(draftKey) ?? '')
+  }, [draftKey])
+  useEffect(() => {
+    if (!sid) return
+    let live = true
+    request('sessions/' + encodeURIComponent(sid) + '/turns')
+      .then((r) => {
+        if (live) setMessages(message.array().parse(r))
+      })
+      .catch((e) => {
+        if (live) setError(e.message)
+      })
+    return () => {
+      live = false
+    }
+  }, [sid, store.cursor])
+  useEffect(() => {
+    bottom.current?.scrollIntoView()
+  }, [messages.length, last?.text])
+  async function ask(text: string) {
+    if (!text.trim() || busy || running || !online) return
+    setBusy(true)
+    setError('')
+    try {
+      const key =
+        sid ||
+        (
+          await request(
+            'sessions',
+            {
+              projectId: pid,
+              mode: kind,
+              snapshotSha: attached ? preview?.sha : undefined,
+            },
+            store.mock,
+          )
+        ).id
+      await request(
+        'sessions/' + key + '/turns',
+        { text, context: store.mock ? undefined : plan },
+        store.mock,
+      )
+      setPlan((p) => ({
+        ...p,
+        knowledge:[],items: p.items.filter((f) => f.pinned || f.exclude),
+      }))
+      drafts.current.delete(draftKey)
+      setDraft('')
+      if (!sid) select(key)
+      const data = snapshot.parse(await request('bootstrap'))
+      setStore((prev) => (data.cursor >= prev.cursor ? data : prev))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+      input.current?.focus()
+    }
+  }
+  return (
+    <div className="flex h-dvh">
+      {panel&&!store.mock&&<Workbench key={pid} pid={pid} name={options?.name??pid} sid={sid} mode={kind} seed={draft} initial={panel} close={()=>setPanel('')} request={request} plan={plan} update={setPlan} createBuild={async()=>{const s=await request('sessions',{projectId:pid,mode:'build'},false);setStore(snapshot.parse(await request('bootstrap')));select(s.id,pid,'build')}}/>}
+      {explorer && (
+        <Explorer
+          pid={pid}
+          name={options?.name ?? pid}
+          plan={plan}
+          update={setPlan}
+          initial={explorer}
+          reference={compare}
+          request={request}
+          close={() => {
+            setExplorer('')
+            setCompare(undefined)
+          }}
+          open={(p) => {
+            setExplorer('')
+            setCompare(undefined)
+            select('', p)
+          }}
+        />
+      )}
+      {left && (
+        <nav>
+          <div className="brand">
+            <Cpu size={22} /> FPGA Expert{' '}
+            <button aria-label="收起导航" onClick={() => setLeft(false)}>
+              <PanelLeft />
+            </button>
+          </div>
+          <button className="new" onClick={() => select('')}>
+            <SquarePen />
+            新会话
+          </button>
+          {!store.mock && (
+            <button onClick={() => setExplorer('挂载')}>
+              <FolderOpen />
+              挂载工程
+            </button>
+          )}
+          {!store.mock&&<div className="op-links">{['任务','作业','知识库'].map(k=><button key={k} onClick={()=>setPanel(k)}>{k}</button>)}</div>}<small>工作区 · EIF</small>
+          {store.projects.map((p) => (
+            <div key={p.id}>
+              <button
+                className={'project ' + (pid === p.id ? 'picked' : '')}
+                onClick={() => select('', p.id)}
+              >
+                <FolderOpen />
+                {p.name}
+                {pid === p.id ? <ChevronDown /> : <ChevronRight />}
+              </button>
+              {pid === p.id && (
+                <div className="history">
+                  {store.sessions
+                    .filter((s) => s.projectId === pid)
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        title={s.title}
+                        className={sid === s.id ? 'active' : ''}
+                        onClick={() => select(s.id)}
+                      >
+                        {s.mode === 'chat' ? <MessageSquare /> : <Terminal />}
+                        <span>{s.title}</span>
+                      </button>
+                    ))}
+                  {!store.sessions.some((s) => s.projectId === pid) && (
+                    <div>暂无会话</div>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          <footer>
+            <FlaskConical />
+            {store.mock ? '模拟环境' : 'DSH Runtime'}{' '}
+            <i className={online ? 'ok' : ''} />
+            {online ? '已连接' : '连接中'}
+          </footer>
+        </nav>
+      )}
+      <main>
+        <header>
+          {!left && (
+            <button aria-label="展开导航" onClick={() => setLeft(true)}>
+              <PanelLeft />
+            </button>
+          )}
+          <span>{options?.name}</span>{!store.mock&&<button className="browse" onClick={()=>setPanel('任务')}><Layers/>工作台</button>}
+          <ChevronRight />
+          <b>{current?.title ?? '新会话'}</b>
+          {!store.mock && (
+            <button className="browse" onClick={() => setExplorer('文件')}>
+              <FileCode2 />
+              工程文件
+            </button>
+          )}
+          <button
+            aria-label="工程面板"
+            onClick={() => {
+              setRight(!right)
+              if (innerWidth < 960) setLeft(false)
+            }}
+          >
+            <PanelRight />
+          </button>
+        </header>
+        <section>
+          {!messages.length ? (
+            <div className="welcome">
+              <div className="hero">
+                <CircuitBoard size={34} />
+              </div>
+              <h1>从工程里找答案</h1>
+              <p>
+                {options?.name} ·{' '}
+                {store.mock
+                  ? '只读示例，回答附带来源'
+                  : attached
+                    ? '将随问题发送下方工程快照'
+                    : '默认仅发送对话，可选择附加工程快照'}
+              </p>
+              <div className="prompts">
+                {prompts.map(([name, q, Icon]: any) => (
+                  <button
+                    key={name}
+                    onClick={() =>
+                      store.mock || attached ? ask(q) : setDraft(q)
+                    }
+                    disabled={busy}
+                  >
+                    <Icon />
+                    <strong>{name}</strong>
+                    <span>{q}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <article>
+              {messages.map((m, i) => (
+                <div className={m.role} key={i}>
+                  {m.role === 'assistant' && (
+                    <strong>
+                      <Cpu />
+                      FPGA Expert
+                    </strong>
+                  )}
+                  <div>
+                    {m.text.split(/(\[REF:[^\]\n]+\])/g).map((s, j) => {
+                      const r = m.refs?.find((f) => '[REF:' + f.id + ']' === s)
+                      return r ? (
+                        <button
+                          key={j}
+                          className="inline-ref"
+                          onClick={() => {
+                            setReference(r)
+                            setRight(true)
+                          }}
+                        >
+                          {r.title} {r.start ? 'L' + r.start : ''}
+                        </button>
+                      ) : (
+                        s
+                      )
+                    })}
+                    {m.streaming && (
+                      <span className="stream">
+                        {m.text ? ' ▍' : '正在等待模型…'}
+                      </span>
+                    )}
+                  </div>
+                  {m.refs
+                    ?.filter((f) => f.mountId||f.sourceId)
+                    .map((f) => (
+                      <button
+                        key={f.id}
+                        className="ref"
+                        onClick={() => {
+                          setReference(f)
+                          setRight(true)
+                          setCopied(false)
+                        }}
+                      >
+                        <FileCode2 />
+                        {f.sourceId?f.locator:f.title+' · L'+f.start+'–'+f.end}
+                        <ArrowUpRight />
+                      </button>
+                    ))}
+                  {m.manifest &&
+                    !!(m.manifest.estimate || m.manifest.omitted.length) && (
+                      <details className="usage">
+                        <summary>
+                          上下文估算 {m.manifest.estimate} / {m.manifest.budget}{' '}
+                          · 未附加 {m.manifest.omitted.length}
+                        </summary>
+                        {m.manifest.omitted.map((o, i) => (
+                          <p key={i}>
+                            {o.reason} · {o.id}
+                          </p>
+                        ))}
+                      </details>
+                    )}
+                  {m.ref && (
+                    <button
+                      className="ref"
+                      onClick={() => {
+                        setReference(m.ref)
+                        setCopied(false)
+                        setRight(true)
+                      }}
+                    >
+                      <FileCode2 />
+                      {m.ref.title}
+                      <ArrowUpRight />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <div ref={bottom} />
+            </article>
+          )}
+        </section>
+        <div className="composer">
+          {error && <div role="alert">{error}</div>}
+          {pending.map((r) => (
+            <form
+              key={r.id}
+              className="approval"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const f = new FormData(e.currentTarget)
+                const outcome = (
+                  e.nativeEvent as SubmitEvent
+                ).submitter?.getAttribute('value')
+                const body = outcome
+                  ? { outcome }
+                  : {
+                      answers: r.questions?.map((q, n) => ({
+                        id: q.id,
+                        selected: f.getAll('q' + n),
+                        custom: f.get('c' + n),
+                      })),
+                    }
+                request('approvals/' + r.id, body, false).catch((err) =>
+                  setError(err.message),
+                )
+              }}
+            >
+              {r.tool ? (
+                <strong>仅本次允许调用 {r.tool}？</strong>
+              ) : (
+                r.questions?.map((q, n) => (
+                  <fieldset key={q.id}>
+                    <legend>{q.question}</legend>
+                    {q.options?.map((o) => (
+                      <label key={o.label}>
+                        <input
+                          name={'q' + n}
+                          value={o.label}
+                          type={q.multiSelect ? 'checkbox' : 'radio'}
+                        />
+                        {o.label}
+                      </label>
+                    ))}
+                    <input
+                      type="text"
+                      placeholder="补充回答"
+                      name={'c' + n}
+                      maxLength={2000}
+                    />
+                  </fieldset>
+                ))
+              )}
+              <button value={r.tool ? 'allowed-once' : ''}>
+                {r.tool ? '允许一次' : '提交'}
+              </button>
+              <button value={r.tool ? 'rejected' : 'cancelled'}>
+                {r.tool ? '拒绝' : '取消'}
+              </button>
+            </form>
+          ))}
+          {!store.mock && (
+            <div className="context">
+              <button onClick={() => setExplorer('上下文')}>
+                <Plus />
+                上下文 · {plan.items.filter((f) => !f.exclude).length+(plan.knowledge?.length??0)} 个片段
+              </button>
+              <button onClick={() => setExplorer('约束')}>XDC</button>
+              <button onClick={() => setExplorer('搜索')}>搜索源码</button>
+              {estimate && <small>{estimate}</small>}
+              {sid && messages.some((m) => m.ref) && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={plan.summary !== false}
+                    onChange={(e) =>
+                      setPlan({ ...plan, summary: e.target.checked })
+                    }
+                  />
+                  继续附加工程摘要
+                </label>
+              )}
+            </div>
+          )}
+          {!store.mock && !sid && (
+            <div className="context">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={attached}
+                  disabled={!preview}
+                  onChange={(e) => setAttached(e.target.checked)}
+                />
+                {preview
+                  ? '本会话附加 ' + preview.title + ' 快照'
+                  : '未找到可用 XPR'}
+              </label>
+              {preview && (
+                <button
+                  onClick={() => {
+                    setReference({ ...preview, id: 'preview' })
+                    setRight(true)
+                  }}
+                >
+                  预览发送内容
+                </button>
+              )}
+            </div>
+          )}
+          <div className="box">
+            <textarea
+              ref={input}
+              placeholder="询问当前工程…"
+              maxLength={4000}
+              value={draft}
+              onChange={(e) => {
+                setDraft(e.target.value)
+                drafts.current.set(draftKey, e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if (
+                  e.key === 'Enter' &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault()
+                  ask(draft)
+                }
+              }}
+            />
+            <div className="bar">
+              <button
+                aria-label="新会话"
+                title="新会话"
+                onClick={() => select('')}
+              >
+                <Plus />
+              </button>
+              {(['chat', 'build'] as const).map((m) => (
+                <button
+                  title="切换模式会新建会话"
+                  key={m}
+                  className={m === kind ? 'chosen' : ''}
+                  onClick={() => {
+                    if (m !== kind) select('', pid, m)
+                  }}
+                >
+                  {m === 'chat' ? 'Chat' : 'Build'}
+                </button>
+              ))}
+              <span title={store.model}>
+                {store.mock
+                  ? 'Mock'
+                  : store.model === 'deepseek-v4.1-flash'
+                    ? 'DeepSeek Flash'
+                    : store.model}
+              </span>
+              {running ? (
+                <button
+                  className="send"
+                  aria-label="停止回答"
+                  onClick={() =>
+                    request(
+                      'sessions/' + sid + '/stop',
+                      { turnId: last?.turnId },
+                      false,
+                    ).catch((e) => setError(e.message))
+                  }
+                >
+                  <Square />
+                </button>
+              ) : (
+                <button
+                  className="send"
+                  aria-label="发送"
+                  disabled={!draft.trim() || busy || !online}
+                  onClick={() => ask(draft)}
+                >
+                  <ArrowUp />
+                </button>
+              )}
+            </div>
+          </div>
+          <p>
+            {store.mock
+              ? '本地模拟 · 不会运行 Vivado 或操作板卡'
+              : 'OpenCode Go · ' +
+                (plan.knowledge?.length?'将发送所选资料'+(plan.items.some(i=>!i.exclude)?'与源码':''):plan.items.some((i) => !i.exclude)
+                  ? '将发送所选源码'
+                  : sid
+                    ? last?.ref && plan.summary !== false
+                      ? '已附加 XPR 快照'
+                      : '仅对话'
+                    : attached
+                      ? '将发送所选快照'
+                      : '仅对话') +
+                ' · 构建需工作台审批 · 硬件关闭'}
+          </p>
+        </div>
+      </main>
+      {right && (
+        <aside>
+          <header>
+            <b>{reference ? '引用详情' : '工程概览'}</b>
+            <button aria-label="关闭面板" onClick={() => setRight(false)}>
+              <X />
+            </button>
+          </header>
+          <div className="details">
+            {reference ? (
+              <>
+                <small>{reference.locator}</small>
+                <h3>{reference.title}</h3>
+                <pre>{reference.text}</pre>
+                {reference.mountId && (
+                  <button
+                    onClick={() => {
+                      setCompare(reference)
+                      setExplorer('文件')
+                    }}
+                  >
+                    对比当前源码
+                  </button>
+                )}
+                <small>片段 SHA-256</small>
+                <code>{reference.sha}</code>
+                <button
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(reference.text)
+                    setCopied(true)
+                  }}
+                >
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? '已复制' : '复制片段'}
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>{options?.name}</h3>
+                <p>当前模式　{kind}</p>
+                {store.mock ? (
+                  <p>模拟资料　{prompts.length} 份</p>
+                ) : (
+                  <>
+                    <p>模型　{store.model}</p>
+                    <p>
+                      上下文　
+                      {last?.ref?.title ?? (attached ? preview?.title : '无')}
+                    </p>
+                    <p>手动压缩暂不可用</p>
+                  </>
+                )}
+                <p>硬件访问　已禁用</p>
+              </>
+            )}
+          </div>
+        </aside>
+      )}
+    </div>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

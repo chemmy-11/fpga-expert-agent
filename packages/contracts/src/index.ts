@@ -1,0 +1,166 @@
+import { z } from 'zod'
+
+export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
+export const mode = z.enum(['chat', 'build'])
+export const createSession = z.strictObject({
+  projectId: id,
+  mode,
+  snapshotSha: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
+})
+export const decision = z.strictObject({
+  outcome: z.enum(['allowed-once', 'rejected', 'cancelled']).optional(),
+  answers: z
+    .array(
+      z.object({
+        id: z.string(),
+        selected: z.array(z.string()),
+        custom: z.string().max(2000).optional(),
+      }),
+    )
+    .optional(),
+})
+export const pending = z.object({
+  id,
+  sessionId: id,
+  tool: z.string().optional(),
+  questions: z
+    .array(
+      z.object({
+        id: z.string(),
+        question: z.string(),
+        multiSelect: z.boolean().optional(),
+        options: z.array(z.object({ label: z.string() })).optional(),
+      }),
+    )
+    .optional(),
+})
+export const mount = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  root: z.string().min(1).max(512),
+  xpr: z.string().min(1).max(512),
+  encoding: z.enum(['utf-8', 'gbk']).default('utf-8'),
+  editable:z.boolean().optional(),localOnly: z.boolean().default(true),
+})
+export const dependency = z.strictObject({
+  root: z.string().min(1).max(512),
+  localOnly: z.boolean().default(true),
+})
+export const locationRef = z.strictObject({
+  mountId: id,
+  rel: z.string().min(1).max(512),
+})
+export const selection = locationRef.extend({
+  start: z.number().int().positive(),
+  end: z.number().int().positive(),
+  sha: z.string().regex(/^[0-9a-f]{64}$/),
+  pinned: z.boolean().default(false),
+  exclude: z.boolean().default(false),
+})
+export const contextPlan = z.strictObject({
+  knowledge:z.array(id).max(8).optional(),items: z.array(selection).max(32),
+  budget: z.number().int().min(128).max(16000).default(6000),
+  intent: z.enum(['auto', 'xdc', 'rtl', 'sim']).default('auto'),
+  summary: z.boolean().optional(),
+})
+export const previewRequest = z.strictObject({
+  context: contextPlan,
+  text: z.string().max(4000),
+  sessionId: id.optional(),
+  include: z.boolean(),
+})
+export type Selection = z.infer<typeof selection>
+export type ContextPlan = z.infer<typeof contextPlan>
+export const question = z.strictObject({
+  text: z.string().trim().min(1).max(4000),
+  context: contextPlan.optional(),
+  model: z.string().min(1).max(120).optional(),
+})
+export const citation = z.object({
+  id,
+  title: z.string(),
+  locator: z.string(),
+  text: z.string(),
+  sha: z.string(),
+  sourceId:id.optional(),fileSha: z.string().optional(),
+  mountId: id.optional(),
+  rel: z.string().optional(),
+  start: z.number().optional(),
+  end: z.number().optional(),
+  pinned: z.boolean().optional(),
+})
+export const message = z.object({
+  role: z.enum(['user', 'assistant']),
+  text: z.string(),
+  ref: citation.optional(),
+  refs: z.array(citation).optional(),
+  manifest: z
+    .object({
+      budget: z.number(),
+      estimate: z.number(),
+      omitted: z.array(z.object({ id: z.string(), reason: z.string() })),
+    })
+    .optional(),
+  streaming: z.boolean().optional(),
+  turnId: id.optional(),
+})
+export const session = z.object({
+  id,
+  projectId: id,
+  mode,
+  title: z.string(),
+  attached: z.boolean().optional(),
+  updatedAt: z.string(),
+})
+export const snapshot = z.object({
+  cursor: z.number(),
+  projects: z.array(z.object({ id, name: z.string() })),
+  sessions: z.array(session),
+  mock: z.boolean(),
+  model: z.string().optional(),
+  requests: z.array(pending).optional(),
+})
+export type Snapshot = z.infer<typeof snapshot>
+export type Session = z.infer<typeof session>
+export type Message = z.infer<typeof message>
+export type Citation = z.infer<typeof citation>
+export const events = z.enum([
+  'project.changed',
+  'session.created',
+  'turn.message',
+  'turn.delta',
+  'turn.finished',
+  'approval.changed',
+])
+export const recipe=z.enum(['diag','arb3','dcp','board'])
+export const draft=z.strictObject({projectId:id,title:z.string().trim().min(1).max(120),goal:z.string().trim().min(1).max(2000),recipe})
+export const editInput=z.strictObject({projectId:id,sessionId:id,file:locationRef,expected:z.string().regex(/^[a-f0-9]{64}$/),text:z.string().max(500000).optional(),undoOf:id.optional()})
+export const upload=z.strictObject({projectId:id,scope:z.enum(['personal','project']),name:z.string().max(150).regex(/^[^\\/:*?"<>|\x00-\x1f]+\.(pdf|md|txt)$/i),content:z.string().min(1).max(16000000),localOnly:z.boolean().default(true)})
+export const amdQuery=z.strictObject({term:z.enum(['report_timing_summary','report_cdc','report_drc','create_clock','set_input_delay','UG903','UG906','UG949','report_clocks','check_timing']),mode:z.enum(['local','online','hybrid']),onlineAllowed:z.boolean()})
+export const review=z.strictObject({run:id,eval:id,review:id,version:z.number().int().positive(),note:z.string().trim().min(1).max(500)})
+export const confirm=z.strictObject({digest:id,allow:z.boolean()})
+export const schemas = Object.fromEntries(
+  Object.entries({
+    draft,editInput,upload,amdQuery,review,confirm,empty:z.strictObject({}),digest:z.strictObject({digest:id}),projectRef:z.strictObject({projectId:id}),
+    previewRequest,
+    discover: z.strictObject({ root: mount.shape.root }),
+    source: locationRef.extend({
+      start: z.number().int().positive().default(1),
+      end: z.number().int().positive().optional(),
+    }),
+    mount,
+    dependency,
+    locationRef,
+    contextPlan,
+    stop: z.strictObject({ turnId: id }),
+    decision,
+    createSession,
+    question,
+    citation,
+    message,
+    session,
+    snapshot,
+  }).map(([key, v]) => [key, z.toJSONSchema(v)]),
+)

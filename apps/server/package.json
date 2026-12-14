@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "@fpe/server",
+  "dependencies": {
+    "@fastify/static": "^9",
+    "diff": "^9.0.0",
+    "fastify": "^5",
+    "iconv-lite": "^0.7.3",
+    "pdfjs-dist": "^6.5.438",
+    "saxes": "^6.0.0"
+  }
+}

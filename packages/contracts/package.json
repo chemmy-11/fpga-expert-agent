@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "@fpe/contracts",
+  "dependencies": {
+    "zod": "^4"
+  }
+}

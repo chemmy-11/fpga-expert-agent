@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "@fpe/db",
+  "dependencies": {
+    "better-sqlite3": "^12",
+    "drizzle-orm": "^0.45"
+  }
+}

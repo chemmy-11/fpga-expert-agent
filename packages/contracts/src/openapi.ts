@@ -1,0 +1,153 @@
+import { schemas } from './index.ts'
+const response = (description: string, schema?: unknown) => ({
+  description,
+  ...(schema
+    ? {
+        content: {
+          'application/json': {
+            schema: { type: 'object', properties: { data: schema } },
+          },
+        },
+      }
+    : {}),
+})
+const ref = (name: string) => ({ $ref: '#/components/schemas/' + name })
+const objectId = (name: string) => ({
+  name,
+  in: 'path',
+  required: true,
+  schema: { type: 'string' },
+})
+function post(body: string, status: number) {
+  return {
+    parameters: ['Idempotency-Key', 'X-FPE'].map((name) => ({
+      in: 'header',
+      name,
+      required: true,
+      schema:
+        name === 'X-FPE'
+          ? { type: 'string', enum: ['mock', 'local'] }
+          : { type: 'string' },
+    })),
+    requestBody: {
+      required: true,
+      content: { 'application/json': { schema: ref(body) } },
+    },
+    responses: {
+      [status]: response('已记录', {
+        type: 'object',
+        properties: { id: { type: 'string' }, sessionId: { type: 'string' } },
+      }),
+      400: response('入参错误'),
+      403: response('非本机调用'),
+      409: response('幂等冲突'),
+    },
+  }
+}
+export const openapi = {
+  openapi: '3.1.0',
+  info: { title: 'FPGA Expert Agent', version: '1.0.0-preview.1' },
+  servers: [{ url: '/api/v1' }],
+  components: { schemas },
+  paths: {
+ ...Object.fromEntries(Object.entries({
+ '/tasks/{id}':'任务与历史轮次','/tasks/{id}/plan':'审批摘要','/runner':'执行队列','/runner/{id}/log':'作业日志','/runner/{id}/evidence':'收据核验','/artifacts/{id}':'文本证据','/changes/{id}':'差异记录','/knowledge/{id}':'资料与检索','/skills':'技能版本'
+ }).map(([path,description])=>[path,{parameters:[...(path.includes('{id}')?[objectId('id')]:[]),...(['log','knowledge'].some(s=>path.includes(s))?[{in:'query',name:path.endsWith('log')?'name':'q',schema:{type:'string'}}]:[])],get:{responses:{200:response(description)}}}])),
+ ...Object.fromEntries(Object.entries({
+ '/tasks':'draft','/tasks/{id}/revise':'draft','/tasks/{id}/start':'digest','/tasks/{id}/accept':'review','/runs/{id}/export':'empty','/runner/{id}/cancel':'empty','/changes/propose':'editInput','/changes/{id}/apply':'confirm','/knowledge/upload':'upload','/knowledge/{id}/remove':'projectRef','/knowledge/{id}/rebuild':'projectRef','/docs/search':'amdQuery'
+ }).map(([path,body])=>[path,{parameters:[...(path.includes('{id}')?[objectId('id')]:[]),{in:'header',name:'X-FPE-Action',required:true,schema:{type:'string',const:'user'}}],post:{...post(body,200),responses:{...post(body,200).responses,200:response('本机操作结果')}}}])),
+    '/health': { get: { responses: { 200: response('本机状态') } } },
+    '/bootstrap': {
+      get: { responses: { 200: response('工作区快照', ref('snapshot')) } },
+    },
+    '/events': {
+      get: {
+        parameters: [
+          {
+            name: 'after',
+            in: 'query',
+            schema: { type: 'integer', minimum: 0 },
+          },
+        ],
+        responses: {
+          200: {
+            description: '事件回放与实时通知',
+            content: { 'text/event-stream': { schema: { type: 'string' } } },
+          },
+        },
+      },
+    },
+    '/sessions': { post: post('createSession', 201) },
+    '/sessions/{sid}/turns': {
+      parameters: [objectId('sid')],
+      post: post('question', 202),
+      get: {
+        responses: {
+          200: response('会话消息', { type: 'array', items: ref('message') }),
+        },
+      },
+    },
+    '/projects': { post: post('mount', 200) },
+    '/projects/discover': {
+      post: {
+        ...post('discover', 200),
+        responses: { 200: response('本机 XPR 候选') },
+      },
+    },
+    '/projects/{pid}/dependencies': {
+      parameters: [objectId('pid')],
+      post: post('dependency', 200),
+    },
+    '/projects/{pid}/preview': {
+      parameters: [objectId('pid')],
+      post: {
+        ...post('previewRequest', 200),
+        responses: { 200: response('只读上下文预览') },
+      },
+    },
+    '/projects/{pid}/catalog': {
+      parameters: [objectId('pid')],
+      get: {
+        responses: { 200: response('文件集、运行配置、路径状态及静态约束') },
+      },
+    },
+    '/projects/{pid}/search': {
+      parameters: [
+        objectId('pid'),
+        { name: 'q', in: 'query', required: true, schema: { type: 'string' } },
+      ],
+      get: { responses: { 200: response('工程内原文匹配与行号') } },
+    },
+    '/projects/{pid}/source': {
+      parameters: [objectId('pid')],
+      post: {
+        ...post('source', 200),
+        responses: { 200: response('只读源码片段与文件摘要') },
+      },
+    },
+    '/sessions/{sid}/context': {
+      parameters: [objectId('sid')],
+      get: { responses: { 200: response('后续回合固定与排除项') } },
+    },
+    '/turns/{tid}/context': {
+      parameters: [objectId('tid')],
+      get: { responses: { 200: response('不可变上下文清单') } },
+    },
+    '/projects/{pid}/context': {
+      parameters: [objectId('pid')],
+      get: { responses: { 200: response('XPR 元数据预览') } },
+    },
+    '/sessions/{sid}/stop': {
+      parameters: [objectId('sid')],
+      post: post('stop', 200),
+    },
+    '/approvals/{aid}': {
+      parameters: [objectId('aid')],
+      post: post('decision', 200),
+    },
+    '/citations/{id}': {
+      parameters: [objectId('id')],
+      get: { responses: { 200: response('引用快照', ref('citation')) } },
+    },
+  },
+}

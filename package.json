@@ -1,0 +1,41 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "fpga-expert-agent",
+  "version": "1.0.0-preview.1",
+  "engines": {
+    "node": "24.24.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "runner":"node --import tsx packages/runner/src/worker.ts","skills:check":"node --import tsx scripts/skills.ts","dev:dsh": "npm run build && node --import tsx apps/server/src/dsh.ts",
+    "dev:mock": "npm run build && tsx apps/server/src/main.ts --mock",
+    "dev": "npm run dev:mock",
+    "build": "tsc --noEmit && vite build apps/web",
+    "start": "tsx apps/server/src/main.ts --mock",
+    "check": "tsc --noEmit && vitest run tests/unit",
+    "test:e2e": "npm run build && playwright test tests/e2e --workers=1",
+    "db:migrate": "tsx scripts/manage.ts migrate",
+    "doctor": "tsx scripts/manage.ts doctor",
+    "probe:go": "node scripts/probe-go.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55",
+    "@types/better-sqlite3": "^7",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prettier": "^3.10.2",
+    "tsx": "^4",
+    "typescript": "~5.9.3",
+    "vite": "^7",
+    "vitest": "^4"
+  },
+  "allowScripts": {
+    "better-sqlite3": true,
+    "esbuild": true
+  }
+}
