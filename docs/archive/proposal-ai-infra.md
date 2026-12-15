@@ -1,5 +1,7 @@
 # 专家型 Agent：基于反思与可验证技能演化的持续学习智能体
 
+> **归档**：这是项目早期以 AI Infra / InferenceOps 为场景的开题报告（2026-11），已被[新版开题报告](../proposal.md)取代，仅作追溯。
+
 **项目类型：** 个人探索性工程项目  
 **项目方向：** Agent Engineering / Skill Evolution / AI Infra  
 **目标场景：** AI Infra 与 LLM InferenceOps（待进一步聚焦）  

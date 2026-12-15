@@ -1,10 +1,10 @@
 # FPGA Expert Agent
 
-**v1.0 · Windows 单机试用版**。真实 DSH 对话与工程工作台已接通。验收范围和缺项见 [v1.0 验证记录](docs/v1.0.md)。当前不接触板卡，尚未满足正式版全部退出条件。双机协作计划在 v1.2，经验与技能自动演化暂缓。
+**v1.0 · Windows 单机试用版**。真实 DSH 对话与工程工作台已接通。验收范围和缺项见 [v1.0 验证记录](docs/v1.0.md)。当前不接触板卡，尚未满足正式版全部退出条件。双机协作计划在 v1.2，经验与技能自动演化暂缓。发布包与校验值见 [GitHub Release v1.0](https://github.com/chemmy-11/fpga-expert-agent/releases/tag/v1.0)。
 
 ## 本机启动
 
-在项目根目录使用 PowerShell。需要 Node.js 24.24.0。启动脚本优先使用本目录里的便携 Node，也可以使用 PATH 中的同版 Node。首次启动需要安装两份锁定的依赖。浏览器测试使用 Microsoft Edge。
+在项目根目录使用 PowerShell。需要 Node.js 24.24.0。启动脚本优先使用本目录里的便携 Node，也可以使用 PATH 中的同版 Node。新克隆的仓库不含 `.tools/`：请安装 Node.js 24.24.0，或把便携版放到 `.tools/node-v24.24.0-win-x64/`。首次启动需要安装两份锁定的依赖。浏览器测试使用 Microsoft Edge。
 
 ```powershell
 .\Start-DSH.ps1
@@ -53,15 +53,25 @@ npm.cmd run dev:mock
 
 ## 文档
 
-- [新版开题报告](FPGA-Expert-Agent开题报告.md)
-- [设计文档与开发工作包](docs/design.md#s18)
-- [P0 验证清单](docs/p0-checklist.md)
-- [P0 验证结果](docs/p0-results.md)
+入口：[文档索引](docs/README.md)。
 
-## 代码位置
+| 文档 | 内容 |
+| --- | --- |
+| [开题报告](docs/proposal.md) | 范围、版本安排与验收场景（权威口径） |
+| [v1.0 验证记录](docs/v1.0.md) | 本轮实测范围、证据与缺项 |
+| [技术设计](docs/design.md) | 详细设计；[§18 开发工作包](docs/design.md#s18) |
+| [运行时接入记录](docs/dev-02.md) | DSH 接入、模型路由与会话 |
+| [工程挂载记录](docs/dev-03.md) | XPR/XDC 解析、上下文与引用 |
+| [P0 验证清单](docs/p0-checklist.md) · [P0 验证结果](docs/p0-results.md) | 预研阶段证据 |
+| [项目展示与简历规划](docs/showcase-resume.md) | 展示与简历口径 |
+| [归档 · 早期开题报告](docs/archive/proposal-ai-infra.md) | AI Infra 方向的早期构想，已不适用 |
 
-- `apps/web` 和 `apps/server` 分别包含暗色界面和本机服务。
-- `packages/contracts`、`packages/db` 分别维护共享契约、迁移和数据库初始化。
-- `packages/runtime` 连接 DSH，运行时依赖隔离在 `runtime/dsh`。
-- `packages/runner` 持有调度、冻结输入、配方、报告校验和离线单板判据。
-- `skills/lock.json` 保存 Ross 和本地适配版本差异。维护命令依赖固定的上游检出目录和本机 dsh-vivado。
+## 仓库结构
+
+- `apps/web`、`apps/server`：暗色工作台与本地服务（会话、任务、作业、知识库、访问控制）。
+- `packages/contracts`、`packages/db`：共享契约、迁移与数据库初始化。
+- `packages/runtime`、`runtime/dsh`：DSH 适配与锁定的 0.3.0-rc.1 依赖。
+- `packages/runner`：作业调度、冻结输入、配方与报告校验。
+- `scripts`、`tests`、`skills`：维护脚本、单元/浏览器测试、技能兼容性清单（`skills/lock.json` 记录 Ross 与本地适配差异）。
+- `docs`：设计与验证文档，入口 [docs/README.md](docs/README.md)。
+- 本地产物（不入库）：`.tools/` 便携 Node、`.p0/` 预研、`.data/` 数据、`test-results/`、`release/`。
