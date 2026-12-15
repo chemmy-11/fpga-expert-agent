@@ -80,6 +80,35 @@ export const question = z.strictObject({
   context: contextPlan.optional(),
   model: z.string().min(1).max(120).optional(),
 })
+export const providerInput = z.strictObject({
+  id: z.string().min(1).max(80).optional(),
+  name: z.string().trim().min(1).max(60),
+  endpoint: z.string().trim().min(1).max(300),
+  model: z.string().trim().min(1).max(120),
+  apiKey: z.string().max(500).optional(),
+})
+export const providerRemove = z.strictObject({
+  id: z.string().min(1).max(80),
+})
+export const providerActive = providerRemove
+export const modelProvider = z.object({
+  id: z.string(),
+  name: z.string(),
+  endpoint: z.string(),
+  model: z.string(),
+  builtin: z.boolean(),
+  hasKey: z.boolean(),
+  ready: z.boolean(),
+  active: z.boolean(),
+})
+export const modelSettings = z.object({
+  offline: z.boolean(),
+  activeId: z.string(),
+  providers: z.array(modelProvider),
+})
+export type ProviderInput = z.infer<typeof providerInput>
+export type ModelProvider = z.infer<typeof modelProvider>
+export type ModelSettings = z.infer<typeof modelSettings>
 export const citation = z.object({
   id,
   title: z.string(),
@@ -123,6 +152,8 @@ export const snapshot = z.object({
   sessions: z.array(session),
   mock: z.boolean(),
   model: z.string().optional(),
+  provider: z.string().optional(),
+  modelReady: z.boolean().optional(),
   requests: z.array(pending).optional(),
 })
 export type Snapshot = z.infer<typeof snapshot>
@@ -212,6 +243,11 @@ export const schemas = Object.fromEntries(
     digest: z.strictObject({ digest: id }),
     projectRef: z.strictObject({ projectId: id }),
     previewRequest,
+    providerInput,
+    providerRemove,
+    providerActive,
+    modelProvider,
+    modelSettings,
     discover: z.strictObject({ root: mount.shape.root }),
     source: locationRef.extend({
       start: z.number().int().positive().default(1),

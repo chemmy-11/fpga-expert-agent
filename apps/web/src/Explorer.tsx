@@ -52,6 +52,7 @@ export function Explorer({
   const [local, setLocal] = useState(true)
   const [path, setPath] = useState('')
   const [paths, setPaths] = useState<string[]>([])
+  const [picking, setPicking] = useState(false)
   const [filter, setFilter] = useState('')
   const [notice, setNotice] = useState('')
   const base = 'projects/' + pid + '/'
@@ -59,6 +60,41 @@ export function Explorer({
     setError('')
     setNotice('')
     fn().catch((e) => setError(e.message))
+  }
+  async function pickDirectory() {
+    if (picking) return
+    setPicking(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = (await request('system/pick-directory', {}, false)) as {
+        path?: string | null
+      } | null
+      const picked = result?.path
+      if (!picked) {
+        setNotice('未选择目录')
+        return
+      }
+      setPath(picked)
+      setPaths([])
+      setError('')
+      setNotice('')
+      const found = (await request(
+        'projects/discover',
+        { root: picked },
+        false,
+      )) as string[]
+      setPaths(found)
+      if (found.length) {
+        setNotice('已找到 XPR，请选择要挂载的工程')
+      } else {
+        setError('未找到 XPR，请选择包含 XPR 的目录')
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setPicking(false)
+    }
   }
   async function load() {
     setCatalog(await request(base + 'catalog'))
@@ -177,16 +213,26 @@ export function Explorer({
               }}
             >
               <h3>本机目录</h3>
-              <input
-                aria-label="工程根目录"
-                required
-                placeholder="D:/FPGA/prj/project_13"
-                value={path}
-                onChange={(e) => {
-                  setPath(e.target.value)
-                  setPaths([])
-                }}
-              />
+              <div className="tabs pick-row">
+                <input
+                  aria-label="工程根目录"
+                  required
+                  placeholder="D:/FPGA/prj/project_13"
+                  value={path}
+                  onChange={(e) => {
+                    setPath(e.target.value)
+                    setPaths([])
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={picking}
+                  onClick={pickDirectory}
+                >
+                  <FolderOpen aria-hidden="true" />
+                  {picking ? '选择中…' : '选择目录'}
+                </button>
+              </div>
               {paths.length > 0 && (
                 <>
                   <select aria-label="选择 XPR" name="xpr">

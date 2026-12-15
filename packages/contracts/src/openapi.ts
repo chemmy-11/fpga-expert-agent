@@ -44,9 +44,25 @@ function post(body: string, status: number) {
     },
   }
 }
+function localPost(body: string, description = '本机操作结果') {
+  const base = post(body, 200)
+  return {
+    parameters: base.parameters.filter(
+      (parameter) => parameter.name !== 'Idempotency-Key',
+    ),
+    requestBody: { ...base.requestBody, required: false },
+    responses: {
+      200: response(description),
+      400: response('入参错误'),
+      403: response('非本机调用'),
+      404: response('资源不存在'),
+      409: response('操作进行中'),
+    },
+  }
+}
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'FPGA Expert Agent', version: '1.0.0' },
+  info: { title: 'FPGA Expert Agent', version: '1.0.1' },
   servers: [{ url: '/api/v1' }],
   components: {
     schemas,
@@ -260,6 +276,25 @@ export const openapi = {
     '/citations/{id}': {
       parameters: [objectId('id')],
       get: { responses: { 200: response('引用快照', ref('citation')) } },
+    },
+    '/settings': {
+      get: {
+        responses: {
+          200: response('模型供应商设置（不含密钥）', ref('modelSettings')),
+        },
+      },
+    },
+    '/settings/providers': {
+      post: localPost('providerInput', '保存后的模型供应商设置'),
+    },
+    '/settings/providers/remove': {
+      post: localPost('providerRemove', '删除后的模型供应商设置'),
+    },
+    '/settings/active': {
+      post: localPost('providerActive', '切换后的模型供应商设置'),
+    },
+    '/system/pick-directory': {
+      post: localPost('empty', '所选目录（取消为 null）'),
     },
   },
 }

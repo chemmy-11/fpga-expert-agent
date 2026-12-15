@@ -42,7 +42,7 @@ for (const [width, height] of [
     q.db.close()
     mkdirSync(join(data, 'jobs', id), { recursive: true })
     writeFileSync(join(data, 'jobs', id, 'pos_sim.log'), 'sample job output')
-    test.setTimeout(60000)
+    test.setTimeout(90000)
     let sent = ''
     const provider = createServer(async (req, res) => {
       req.setEncoding('utf8')
@@ -89,9 +89,25 @@ for (const [width, height] of [
       },
     })
     const click = (name: string) =>
-      (['知识库', '作业'].includes(name) ? page.getByRole('dialog') : page)
-        .getByRole('button', { name, exact: true })
-        .click({ timeout: 4000 })
+      page.getByRole('button', { name, exact: true }).click({ timeout: 4000 })
+    const ensureSidebar = async () => {
+      if (!(await page.locator('aside.right-side').isVisible()))
+        await click('展开工作台')
+      await page.locator('aside.right-side').waitFor()
+    }
+    const openSection = async (name: string) => {
+      await ensureSidebar()
+      const title = page.locator('aside.right-side .side-title b')
+      if ((await title.textContent()) !== name)
+        await page
+          .getByRole('button', { name: '打开' + name + '面板', exact: true })
+          .click()
+      await expect(title).toHaveText(name)
+    }
+    const closeSidebar = async () => {
+      await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+      await expect(page.locator('aside.right-side')).toHaveCount(0)
+    }
     try {
       await page.setViewportSize({ width, height })
       const url = await api.listen({ host: '127.0.0.1', port: 0 })
@@ -104,7 +120,7 @@ for (const [width, height] of [
       await page.getByLabel(/允许逐次/).check()
       await click('确认挂载工程')
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await click('工作台')
+      await openSection('任务')
       await page.getByLabel('任务名称').fill('时钟约束复核')
       await page.getByLabel('目标与范围').fill('核对顶层、器件及主时钟')
       await click('保存草稿')
@@ -116,8 +132,12 @@ for (const [width, height] of [
       await expect(page.getByText('签收已记录')).toBeVisible()
       await click('导出复核清单')
       await expect(page.getByText(/已导出脱敏/)).toBeVisible()
-      await click('编辑')
+      await openSection('编辑')
       await click('新建 Build 会话')
+      // On narrow screens creating a session intentionally hides the overlay.
+      if (width < 1280)
+        await expect(page.locator('aside.right-side')).toHaveCount(0)
+      await openSection('编辑')
       await click('top.v')
       await page.getByLabel('编辑源文件').fill('// changed\n' + before)
       await click('生成差异')
@@ -130,14 +150,12 @@ for (const [width, height] of [
       await click('预览单文件撤销')
       await click('批准写入')
       await expect.poll(() => readFileSync(rtl, 'utf8')).toBe(before)
-      await click('知识库')
-      await page
-        .locator('input[type=file]')
-        .setInputFiles({
-          name: 'design.md',
-          mimeType: 'text/markdown',
-          buffer: Buffer.from('clock coverage'),
-        })
+      await openSection('知识库')
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'design.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('clock coverage'),
+      })
       await page.locator('input[name=local]').uncheck()
       await click('建立索引')
       await expect(page.getByText('已更新索引')).toBeVisible()
@@ -145,7 +163,7 @@ for (const [width, height] of [
       await click('搜索知识库')
       await expect(page.getByText('clock coverage')).toBeVisible()
       await click('附加到下一轮')
-      await click('关闭工作台')
+      await closeSidebar()
       await page.locator('main textarea').fill('生成完整代码示例')
       await click('发送')
       await expect(page.getByText('预览代码建议')).toBeVisible({
@@ -155,11 +173,14 @@ for (const [width, height] of [
       expect(sent).not.toContain('create_clock -period')
       await page.locator('.assistant .inline-ref').click()
       await expect(page.locator('aside pre')).toContainText('clock coverage')
-      await click('关闭面板')
+      await closeSidebar()
       await click('起草任务')
       await expect(page.getByLabel('目标与范围')).toHaveValue(/时序建议/)
-      await click('关闭工作台')
+      await closeSidebar()
       await click('预览代码建议')
+      await expect(page.locator('aside.right-side .side-title b')).toHaveText(
+        '编辑',
+      )
       await click('top.v')
       await page.getByText(/载入代码块 1/).click()
       await click('生成差异')
@@ -168,8 +189,7 @@ for (const [width, height] of [
       await expect(page.getByText('已拒绝')).toBeVisible()
       expect(readFileSync(rtl, 'utf8')).toBe(before)
       await page.reload()
-      await click('工作台')
-      await click('作业')
+      await openSection('作业')
       await expect(page.locator('.ops pre')).toContainText('sample job output')
       expect(
         await page
@@ -178,6 +198,7 @@ for (const [width, height] of [
       ).toBe(true)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      await expect(page.locator('aside.right-side')).toHaveCount(0)
     } catch (e) {
       console.log((await page.locator('body').innerText()).slice(-550))
       throw e

@@ -5,6 +5,8 @@ import {
   Cpu,
   PanelLeft,
   PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   SquarePen,
   ChevronDown,
   ChevronRight,
@@ -22,6 +24,8 @@ import {
   Layers,
   ScanLine,
   CircuitBoard,
+  Settings as SettingsIcon,
+  GripVertical,
 } from 'lucide-react'
 import {
   snapshot,
@@ -31,8 +35,10 @@ import {
   type Citation,
 } from '../../../packages/contracts/src/index.ts'
 import './style.css'
-import { Workbench } from './Workbench.tsx'
+import './sidebar.css'
+import { Workbench, workbenchSections } from './Workbench.tsx'
 import { Explorer } from './Explorer.tsx'
+import { Settings as SettingsPanel } from './Settings.tsx'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 const emptyPlan: ContextPlan = { items: [], budget: 6000, intent: 'auto' }
 
@@ -72,6 +78,18 @@ function App() {
   const [draft, setDraft] = useState('')
   const [left, setLeft] = useState(window.innerWidth >= 960)
   const [right, setRight] = useState(false)
+  const [rightWidth, setRightWidth] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('fpe.right.width'))
+      return Number.isFinite(saved) && saved >= 320 && saved <= 760
+        ? saved
+        : 420
+    } catch {
+      return 420
+    }
+  })
+  const [resizing, setResizing] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [reference, setReference] = useState<Citation>()
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
@@ -89,7 +107,8 @@ function App() {
   const [estimate, setEstimate] = useState('')
   const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
   const [answerSeed, setAnswerSeed] = useState('')
-  const [panel, setPanel] = useState('')
+  const [answerSeedVersion, setAnswerSeedVersion] = useState(0)
+  const [panel, setPanel] = useState('任务')
   const [explorer, setExplorer] = useState('')
   const [compare, setCompare] = useState<Citation>()
   const [attached, setAttached] = useState(false)
@@ -165,6 +184,47 @@ function App() {
       ? [['仿真判据', '仲裁器仿真如何判定通过？', FlaskConical]]
       : []),
   ] as const
+  function widthLimit() {
+    return Math.min(
+      760,
+      Math.max(320, window.innerWidth - 48 - (left ? 244 : 0) - 320),
+    )
+  }
+  function nudgeWidth(delta: number) {
+    setRightWidth((width) =>
+      Math.round(Math.min(widthLimit(), Math.max(320, width + delta))),
+    )
+  }
+  function showSection(section: string) {
+    setReference(undefined)
+    setAnswerSeed('')
+    setPanel(section)
+    setRight(true)
+    if (innerWidth < 960) setLeft(false)
+  }
+  function openDraft(text: string, section: string) {
+    setAnswerSeed(text)
+    setAnswerSeedVersion((version) => version + 1)
+    setReference(undefined)
+    setPanel(section)
+    setRight(true)
+    if (innerWidth < 960) setLeft(false)
+  }
+  function collapseRight() {
+    setRight(false)
+    setAnswerSeed('')
+  }
+  function toggleRight() {
+    if (right) collapseRight()
+    else {
+      setRight(true)
+      if (innerWidth < 960) setLeft(false)
+    }
+  }
+  async function refreshStore() {
+    const data = snapshot.parse(await request('bootstrap'))
+    setStore((prev) => (data.cursor >= prev.cursor ? data : prev))
+  }
   function select(id: string, p = pid, m = kind) {
     if (sid !== id) setMessages([])
     setProject(p)
@@ -172,7 +232,10 @@ function App() {
     setSid(id)
     location.hash = id
     setReference(undefined)
-    setRight(false)
+    if (innerWidth < 1280) {
+      setRight(false)
+      setAnswerSeed('')
+    }
     setError('')
     if (innerWidth < 960) setLeft(false)
     input.current?.focus()
@@ -185,10 +248,10 @@ function App() {
       if (e.isComposing || document.querySelector('dialog[open]')) return
       if (e.ctrlKey && e.key.toLowerCase() === 'k' && !store.mock) {
         e.preventDefault()
-        setPanel('任务')
+        showSection('任务')
       }
       if (e.key === 'Escape') {
-        setRight(false)
+        collapseRight()
         if (innerWidth < 960) setLeft(false)
       }
       if (e.ctrlKey && e.key.toLowerCase() === 'b') {
@@ -197,7 +260,7 @@ function App() {
       }
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e') {
         e.preventDefault()
-        setRight((r) => !r)
+        toggleRight()
       }
     }
     window.addEventListener('hashchange', onHash)
@@ -207,6 +270,33 @@ function App() {
       window.removeEventListener('keydown', onKey)
     }
   })
+  useEffect(() => {
+    try {
+      localStorage.setItem('fpe.right.width', String(rightWidth))
+    } catch {
+      /* The sidebar still resizes when storage is unavailable. */
+    }
+  }, [rightWidth])
+  useEffect(() => {
+    if (!resizing) return
+    const move = (event: PointerEvent) => {
+      const width = window.innerWidth - event.clientX - 48
+      setRightWidth(Math.round(Math.min(widthLimit(), Math.max(320, width))))
+    }
+    const stop = () => setResizing(false)
+    document.body.classList.add('resizing-panel')
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('blur', stop)
+      document.body.classList.remove('resizing-panel')
+    }
+  }, [resizing, left])
   useEffect(() => {
     let live = true,
       stream: EventSource | undefined
@@ -260,7 +350,12 @@ function App() {
   }, [messages.length, last?.text])
   async function ask(text: string) {
     if (store.model === 'offline') {
-      setPanel('任务')
+      showSection('任务')
+      return
+    }
+    if (store.modelReady === false) {
+      setSettingsOpen(true)
+      setError('请先在设置中选择可用的模型供应商')
       return
     }
     if (!text.trim() || busy || running || !online) return
@@ -302,36 +397,23 @@ function App() {
       input.current?.focus()
     }
   }
+  const shownPanel = store.mock ? '' : panel
+  const SectionIcon =
+    workbenchSections.find(
+      ([sectionName]) => sectionName === shownPanel,
+    )?.[1] ?? Layers
+  const modelLabel = store.mock
+    ? 'Mock'
+    : store.model === 'offline'
+      ? '仅本机工程'
+      : store.modelReady === false
+        ? '未配置模型'
+        : (store.provider ??
+          (store.model === 'deepseek-v4.1-flash'
+            ? 'DeepSeek Flash'
+            : (store.model ?? '')))
   return (
     <div className="flex h-dvh">
-      {panel && !store.mock && (
-        <Workbench
-          key={pid}
-          pid={pid}
-          name={options?.name ?? pid}
-          sid={sid}
-          mode={kind}
-          seed={answerSeed || draft}
-          fromAnswer={!!answerSeed}
-          initial={panel}
-          close={() => {
-            setPanel('')
-            setAnswerSeed('')
-          }}
-          request={request}
-          plan={plan}
-          update={setPlan}
-          createBuild={async () => {
-            const s = await request(
-              'sessions',
-              { projectId: pid, mode: 'build' },
-              false,
-            )
-            setStore(snapshot.parse(await request('bootstrap')))
-            select(s.id, pid, 'build')
-          }}
-        />
-      )}
       {explorer && (
         <Explorer
           pid={pid}
@@ -370,15 +452,6 @@ function App() {
               挂载工程
             </button>
           )}
-          {!store.mock && (
-            <div className="op-links">
-              {['任务', '作业', '知识库'].map((k) => (
-                <button key={k} onClick={() => setPanel(k)}>
-                  {k}
-                </button>
-              ))}
-            </div>
-          )}
           <small>工作区 · EIF</small>
           {store.projects.map((p) => (
             <div key={p.id}>
@@ -412,16 +485,27 @@ function App() {
               )}
             </div>
           ))}
-          <footer>
-            <FlaskConical />
-            {store.mock
-              ? '模拟环境'
-              : store.model === 'offline'
-                ? '本机工程'
-                : 'DSH Runtime'}{' '}
-            <i className={online ? 'ok' : ''} />
-            {online ? '已连接' : '连接中'}
-          </footer>
+          <div className="nav-bottom">
+            <button
+              className="settings-entry"
+              aria-label="设置"
+              title="设置"
+              onClick={() => setSettingsOpen(true)}
+            >
+              <SettingsIcon />
+              设置
+            </button>
+            <footer>
+              <FlaskConical />
+              {store.mock
+                ? '模拟环境'
+                : store.model === 'offline'
+                  ? '本机工程'
+                  : 'DSH Runtime'}{' '}
+              <i className={online ? 'ok' : ''} />
+              {online ? '已连接' : '连接中'}
+            </footer>
+          </div>
         </nav>
       )}
       <main>
@@ -432,12 +516,6 @@ function App() {
             </button>
           )}
           <span>{options?.name}</span>
-          {!store.mock && (
-            <button className="browse" onClick={() => setPanel('任务')}>
-              <Layers />
-              工作台
-            </button>
-          )}
           <ChevronRight />
           <b>{current?.title ?? '新会话'}</b>
           {!store.mock && (
@@ -447,13 +525,12 @@ function App() {
             </button>
           )}
           <button
-            aria-label="工程面板"
-            onClick={() => {
-              setRight(!right)
-              if (innerWidth < 960) setLeft(false)
-            }}
+            aria-label={right ? '收起工作台' : '展开工作台'}
+            aria-expanded={right}
+            title="右侧工作台"
+            onClick={toggleRight}
           >
-            <PanelRight />
+            {right ? <PanelRightClose /> : <PanelRightOpen />}
           </button>
         </header>
         <section>
@@ -545,24 +622,14 @@ function App() {
                     !m.streaming &&
                     m.text && (
                       <div className="answer-actions">
-                        <button
-                          onClick={() => {
-                            setAnswerSeed(m.text)
-                            setPanel('任务')
-                          }}
-                        >
+                        <button onClick={() => openDraft(m.text, '任务')}>
                           起草任务
                         </button>
                         {kind === 'build' &&
                           /\x60{3}(?:verilog|systemverilog|vhdl|xdc|tcl|sv|v)?[ \t]*\r?\n/i.test(
                             m.text,
                           ) && (
-                            <button
-                              onClick={() => {
-                                setAnswerSeed(m.text)
-                                setPanel('编辑')
-                              }}
-                            >
+                            <button onClick={() => openDraft(m.text, '编辑')}>
                               预览代码建议
                             </button>
                           )}
@@ -753,14 +820,14 @@ function App() {
                   {m === 'chat' ? 'Chat' : 'Build'}
                 </button>
               ))}
-              <span title={store.model}>
-                {store.mock
-                  ? 'Mock'
-                  : store.model === 'deepseek-v4.1-flash'
-                    ? 'DeepSeek Flash'
-                    : store.model === 'offline'
-                      ? '仅本机工程'
-                      : store.model}
+              <span
+                title={
+                  store.provider
+                    ? store.provider + ' · ' + (store.model ?? '')
+                    : store.model
+                }
+              >
+                {modelLabel}
               </span>
               {running ? (
                 <button
@@ -793,85 +860,216 @@ function App() {
               ? '本地模拟 · 不会运行 Vivado 或操作板卡'
               : store.model === 'offline'
                 ? '仅本机工程 · 发送键打开任务草稿 · 模型关闭'
-                : 'OpenCode Go · ' +
-                  (plan.knowledge?.length
-                    ? '将发送所选资料' +
-                      (plan.items.some((i) => !i.exclude) ? '与源码' : '')
-                    : plan.items.some((i) => !i.exclude)
-                      ? '将发送所选源码'
-                      : sid
-                        ? last?.ref && plan.summary !== false
-                          ? '已附加 XPR 快照'
-                          : '仅对话'
-                        : attached
-                          ? '将发送所选快照'
-                          : '仅对话') +
-                  ' · 构建需工作台审批 · 硬件关闭'}
+                : store.modelReady === false
+                  ? '未配置模型 · 请在左下角“设置”中添加或选择供应商'
+                  : (store.provider ?? 'OpenCode Go') +
+                    ' · ' +
+                    (plan.knowledge?.length
+                      ? '将发送所选资料' +
+                        (plan.items.some((i) => !i.exclude) ? '与源码' : '')
+                      : plan.items.some((i) => !i.exclude)
+                        ? '将发送所选源码'
+                        : sid
+                          ? last?.ref && plan.summary !== false
+                            ? '已附加 XPR 快照'
+                            : '仅对话'
+                          : attached
+                            ? '将发送所选快照'
+                            : '仅对话') +
+                    ' · 构建需工作台审批 · 硬件关闭'}
           </p>
         </div>
       </main>
-      {right && (
-        <aside>
-          <header>
-            <b>{reference ? '引用详情' : '工程概览'}</b>
-            <button aria-label="关闭面板" onClick={() => setRight(false)}>
-              <X />
-            </button>
-          </header>
-          <div className="details">
-            {reference ? (
-              <>
-                <small>{reference.locator}</small>
-                <h3>{reference.title}</h3>
-                <pre>{reference.text}</pre>
-                {reference.mountId && (
+      <div className={'right-dock' + (right ? ' open' : ' collapsed')}>
+        {right && (
+          <aside
+            className="right-side"
+            style={{ width: rightWidth }}
+            aria-label="右侧栏"
+          >
+            <div
+              className="resize-grip"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整右侧栏宽度"
+              aria-valuemin={320}
+              aria-valuemax={760}
+              aria-valuenow={rightWidth}
+              tabIndex={0}
+              title="拖动调整宽度，双击恢复默认"
+              onPointerDown={(e) => {
+                if (e.button !== 0) return
+                e.preventDefault()
+                e.currentTarget.setPointerCapture(e.pointerId)
+                setResizing(true)
+              }}
+              onLostPointerCapture={() => setResizing(false)}
+              onDoubleClick={() => setRightWidth(420)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault()
+                  nudgeWidth(16)
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault()
+                  nudgeWidth(-16)
+                } else if (e.key === 'Home') {
+                  e.preventDefault()
+                  setRightWidth(320)
+                } else if (e.key === 'End') {
+                  e.preventDefault()
+                  setRightWidth(widthLimit())
+                }
+              }}
+            >
+              <GripVertical />
+            </div>
+            <div className="side-head">
+              <div className="side-title">
+                {reference ? <FileCode2 /> : <SectionIcon />}
+                <b>{reference ? '引用详情' : shownPanel || '概览'}</b>
+              </div>
+              <div className="side-head-actions">
+                <button
+                  aria-label="收起侧栏"
+                  title="收起侧栏"
+                  onClick={collapseRight}
+                >
+                  <PanelRightClose />
+                </button>
+              </div>
+            </div>
+            <div className="side-content">
+              {reference ? (
+                <div className="details side-details">
+                  <small>{reference.locator}</small>
+                  <h3>{reference.title}</h3>
+                  <pre>{reference.text}</pre>
+                  {reference.mountId && (
+                    <button
+                      onClick={() => {
+                        setCompare(reference)
+                        setExplorer('文件')
+                      }}
+                    >
+                      对比当前源码
+                    </button>
+                  )}
+                  <small>片段 SHA-256</small>
+                  <code>{reference.sha}</code>
                   <button
-                    onClick={() => {
-                      setCompare(reference)
-                      setExplorer('文件')
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(reference.text)
+                      setCopied(true)
                     }}
                   >
-                    对比当前源码
+                    {copied ? <Check /> : <Copy />}
+                    {copied ? '已复制' : '复制片段'}
                   </button>
-                )}
-                <small>片段 SHA-256</small>
-                <code>{reference.sha}</code>
+                </div>
+              ) : shownPanel ? (
+                <Workbench
+                  key={`${pid}:${sid}:${kind}`}
+                  pid={pid}
+                  sid={sid}
+                  mode={kind}
+                  seed={answerSeed || draft}
+                  fromAnswer={!!answerSeed}
+                  initial={shownPanel}
+                  onSection={setPanel}
+                  seedVersion={answerSeedVersion}
+                  request={request}
+                  plan={plan}
+                  update={setPlan}
+                  createBuild={async () => {
+                    const s = await request(
+                      'sessions',
+                      { projectId: pid, mode: 'build' },
+                      false,
+                    )
+                    setStore(snapshot.parse(await request('bootstrap')))
+                    select(s.id, pid, 'build')
+                  }}
+                />
+              ) : (
+                <div className="details side-details">
+                  <h3>{options?.name}</h3>
+                  <p>当前模式　{kind}</p>
+                  {store.mock ? (
+                    <p>模拟资料　{prompts.length} 份</p>
+                  ) : (
+                    <>
+                      <p>
+                        模型　
+                        {store.provider
+                          ? store.provider + ' · ' + store.model
+                          : store.model}
+                        {store.modelReady === false ? '（未配置）' : ''}
+                      </p>
+                      <p>
+                        上下文　
+                        {last?.ref?.title ?? (attached ? preview?.title : '无')}
+                      </p>
+                      <p>手动压缩暂不可用</p>
+                      <button
+                        className="browse"
+                        onClick={() => showSection('作业')}
+                      >
+                        <Terminal />
+                        查看本机运行与日志
+                      </button>
+                      <p>v1.0.1 试用版 · HW-02 待验收</p>
+                    </>
+                  )}
+                  <p>硬件访问　已禁用</p>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
+        <div className="side-rail" role="toolbar" aria-label="工作台分区">
+          <button
+            aria-label="打开概览"
+            title="概览"
+            aria-pressed={right && !reference && shownPanel === ''}
+            className={right && !reference && shownPanel === '' ? 'active' : ''}
+            onClick={() => {
+              if (right && !reference && shownPanel === '') collapseRight()
+              else showSection('')
+            }}
+          >
+            <Layers />
+          </button>
+          {!store.mock &&
+            workbenchSections.map(([sectionName, Icon]) => {
+              const selected = right && !reference && shownPanel === sectionName
+              return (
                 <button
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(reference.text)
-                    setCopied(true)
+                  key={sectionName}
+                  aria-label={'打开' + sectionName + '面板'}
+                  title={sectionName}
+                  aria-pressed={selected}
+                  className={selected ? 'active' : ''}
+                  onClick={() => {
+                    if (selected) collapseRight()
+                    else showSection(sectionName)
                   }}
                 >
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? '已复制' : '复制片段'}
+                  <Icon />
                 </button>
-              </>
-            ) : (
-              <>
-                <h3>{options?.name}</h3>
-                <p>当前模式　{kind}</p>
-                {store.mock ? (
-                  <p>模拟资料　{prompts.length} 份</p>
-                ) : (
-                  <>
-                    <p>模型　{store.model}</p>
-                    <p>
-                      上下文　
-                      {last?.ref?.title ?? (attached ? preview?.title : '无')}
-                    </p>
-                    <p>手动压缩暂不可用</p>
-                    <button className="browse" onClick={() => setPanel('作业')}>
-                      <Terminal />
-                      查看本机运行与日志
-                    </button>
-                    <p>v1.0 试用版 · HW-02 待验收</p>
-                  </>
-                )}
-                <p>硬件访问　已禁用</p>
-              </>
-            )}
-          </div>
-        </aside>
+              )
+            })}
+        </div>
+      </div>
+      {settingsOpen && (
+        <SettingsPanel
+          request={request}
+          mock={store.mock}
+          close={() => setSettingsOpen(false)}
+          onChanged={() =>
+            void refreshStore().catch((e) => setError((e as Error).message))
+          }
+          version="1.0.1"
+        />
       )}
     </div>
   )

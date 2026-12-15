@@ -1,9 +1,7 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import {
-  X,
   Play,
   BookOpen,
-  FolderGit2,
   ClipboardList,
   Activity,
   FilePenLine,
@@ -17,17 +15,17 @@ type Props = {
   fromAnswer: boolean
   createBuild: () => Promise<void>
   pid: string
-  name: string
   sid: string
   mode: string
   seed: string
   initial: string
-  close: () => void
+  onSection: (section: string) => void
+  seedVersion?: number
   request: (p: string, b?: unknown, mock?: boolean) => Promise<any>
   plan: ContextPlan
   update: (p: ContextPlan) => void
 }
-const sections = [
+export const workbenchSections = [
   ['任务', ClipboardList],
   ['作业', Activity],
   ['编辑', FilePenLine],
@@ -64,12 +62,12 @@ export function Workbench({
   fromAnswer,
   createBuild,
   pid,
-  name,
   sid,
   mode,
   seed,
   initial,
-  close,
+  onSection,
+  seedVersion = 0,
   request,
   plan,
   update,
@@ -82,7 +80,6 @@ export function Workbench({
         (m) => m[1],
       )
     : []
-  const modal = useRef<HTMLDialogElement>(null)
   const [section, tab] = useState(initial),
     [error, err] = useState(''),
     [notice, note] = useState('')
@@ -99,6 +96,7 @@ export function Workbench({
   const [source, edit] = useState<any>(),
     [changes, history] = useState<any[]>([]),
     [creating, newTask] = useState(fromAnswer && initial === '任务')
+  const [draftNonce, renewDraft] = useState(0)
   const [bundle, setBundle] = useState<any>()
   const [rev, revise] = useState<any>()
   const post = (path: string, body: any = {}) => request(path, body, false)
@@ -116,6 +114,7 @@ export function Workbench({
   }
   function go(s: string) {
     tab(s)
+    onSection(s)
     select('')
     show(undefined)
     setLog(undefined)
@@ -125,8 +124,22 @@ export function Workbench({
     note('')
   }
   useEffect(() => {
-    modal.current?.showModal()
-  }, [])
+    if (initial !== section) go(initial)
+    // Switching sections from the dock asks the panel to start clean.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial])
+  useEffect(() => {
+    if (!seedVersion || !fromAnswer || initial !== '任务') return
+    tab('任务')
+    newTask(true)
+    renewDraft((nonce) => nonce + 1)
+    revise(undefined)
+    approve(undefined)
+    show(undefined)
+    err('')
+    note('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seedVersion])
   useEffect(() => {
     let valid = true
     async function load() {
@@ -218,27 +231,7 @@ export function Workbench({
     })
   }
   return (
-    <dialog ref={modal} className="explorer ops" onCancel={close}>
-      <header>
-        <FolderGit2 />
-        {name}
-        <small>工程工作台</small>
-        <button onClick={close} aria-label="关闭工作台">
-          <X />
-        </button>
-      </header>
-      <div className="tabs">
-        {sections.map(([s, I]) => (
-          <button
-            key={s}
-            className={s === section ? 'chosen' : ''}
-            onClick={() => go(s)}
-          >
-            <I />
-            {s}
-          </button>
-        ))}
-      </div>
+    <div className="explorer ops workbench-body">
       {error && <div role="alert">{error}</div>}
       {notice && <div role="status">{notice}</div>}
       <div className="explore-grid">
@@ -249,6 +242,7 @@ export function Workbench({
                 className="chosen"
                 onClick={() => {
                   newTask(true)
+                  renewDraft((nonce) => nonce + 1)
                   revise(undefined)
                   approve(undefined)
                   show(undefined)
@@ -534,7 +528,7 @@ export function Workbench({
           {section === '任务' &&
             (creating || !selected ? (
               <form
-                key={rev?.id ?? 'new'}
+                key={`${rev?.id ?? 'new'}:${seedVersion}:${draftNonce}`}
                 onSubmit={(e) => {
                   e.preventDefault()
                   const d = new FormData(e.currentTarget)
@@ -1077,6 +1071,6 @@ export function Workbench({
               ))}
         </div>
       </div>
-    </dialog>
+    </div>
   )
 }

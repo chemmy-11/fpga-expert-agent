@@ -7,11 +7,13 @@ import { verify } from '../../../packages/runtime/src/index.ts'
 
 verify()
 const offline = process.argv.includes('--offline')
-let key = offline ? '' : process.env.OPENCODE_GO_API_KEY
+let key = offline ? '' : (process.env.OPENCODE_GO_API_KEY ?? '')
 delete process.env.OPENCODE_GO_API_KEY
 if (!offline && !key && process.stdin.isTTY) {
   process.stdin.setRawMode(true)
-  process.stdout.write('OpenCode Go API key (hidden): ')
+  process.stdout.write(
+    'OpenCode Go API key (hidden, leave empty to configure later): ',
+  )
   key = await new Promise<string>((resolve) => {
     let input = ''
     const read = (bytes: Buffer) => {
@@ -32,7 +34,6 @@ if (!offline && !key && process.stdin.isTTY) {
   process.stdin.pause()
   console.log()
 }
-if (!key && !offline) throw Error('OPENCODE_GO_API_KEY required')
 const dir = resolve(process.env.FPE_DATA ?? 'D:/fpe-data')
 mkdirSync(join(dir, 'app'), { recursive: true })
 const lock = new Database(join(dir, 'app/lock.sqlite'), { timeout: 0 })
@@ -59,5 +60,9 @@ const url = await api.listen({
   port,
 })
 console.log('FPGA Expert Agent · DSH · ' + url + '/#launch=' + issue(dir))
+if (!offline && !key)
+  console.log(
+    '未配置 OpenCode Go 密钥：可在工作台左下角“设置”中添加并选择自定义模型供应商，或重启后在提示中输入 OpenCode Go 密钥。',
+  )
 process.once('SIGINT', () => void api.close())
 process.once('SIGTERM', () => void api.close())

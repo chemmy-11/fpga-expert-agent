@@ -11,6 +11,9 @@ import { z } from 'zod'
 import {
   createSession,
   id,
+  providerActive,
+  providerInput,
+  providerRemove,
   question,
   snapshot,
   type Session,
@@ -21,6 +24,14 @@ import { seed, now, create, turn, hash } from './mock.ts'
 
 import { liveService, type Options } from './live.ts'
 import { WorkspaceError } from './workspace.ts'
+import {
+  modelSettingsView,
+  removeProvider,
+  resolveActiveProvider,
+  saveProvider,
+  setActiveProvider,
+} from './providers.ts'
+import { createDirectoryPicker } from './folder.ts'
 import {
   mount,
   dependency,
@@ -114,6 +125,16 @@ export function app(path: string, options?: Options) {
           if (!s.write(eventString({ topic, seq, payload_json }))) s.end()
       })
     : undefined
+  const modelFields = () => {
+    if (!options) return { model: undefined as string | undefined }
+    if (options.offline) return { model: 'offline', modelReady: false }
+    const active = resolveActiveProvider(db, options)
+    return {
+      model: active.model,
+      provider: active.name,
+      modelReady: active.ready,
+    }
+  }
   const mutate = (
     route: string,
     key: unknown,
@@ -165,7 +186,7 @@ export function app(path: string, options?: Options) {
     data: {
       ...info(db),
       mock: !live,
-      model: options?.offline ? 'offline' : options?.route.model,
+      ...modelFields(),
       hardware: false,
     },
   }))
@@ -175,7 +196,7 @@ export function app(path: string, options?: Options) {
     data: db.transaction(() =>
       snapshot.parse({
         mock: !live,
-        model: options?.offline ? 'offline' : options?.route.model,
+        ...modelFields(),
         requests: live?.requests(),
         cursor: cursor(),
         projects: db
@@ -272,6 +293,32 @@ export function app(path: string, options?: Options) {
   })
   if (live) {
     operations(server, db, live, options!.dir)
+    const pickDirectory = createDirectoryPicker(options!.pickDirectory)
+    server.post('/api/v1/system/pick-directory', async () => {
+      try {
+        return { data: { path: (await pickDirectory()) ?? null } }
+      } catch (e) {
+        if (e instanceof WorkspaceError) throw e
+        throw new WorkspaceError(
+          '无法打开系统文件夹选择窗口，请重试或手动填写工程根目录',
+        )
+      }
+    })
+    server.get('/api/v1/settings', async () => ({
+      data: modelSettingsView(db, options!),
+    }))
+    server.post('/api/v1/settings/providers', async (req) => {
+      const data = providerInput.parse(req.body)
+      return { data: saveProvider(db, options!, data) }
+    })
+    server.post('/api/v1/settings/providers/remove', async (req) => {
+      const data = providerRemove.parse(req.body)
+      return { data: removeProvider(db, options!, data.id) }
+    })
+    server.post('/api/v1/settings/active', async (req) => {
+      const data = providerActive.parse(req.body)
+      return { data: setActiveProvider(db, options!, data.id) }
+    })
     const ws = live.ws
     const pid = (r: any) => id.parse(r.params.pid)
     const safe = <T>(read: () => T) => {

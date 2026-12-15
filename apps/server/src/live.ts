@@ -14,6 +14,15 @@ import { redact } from '../../../packages/runner/src/verify.ts'
 import { knowledge } from './kb.ts'
 import { workspace, WorkspaceError } from './workspace.ts'
 import { assemble, prompt, verifyRefs } from './manifest.ts'
+import {
+  BUILTIN_PROVIDER_ID,
+  isLoopbackEndpoint,
+  lookupRouteByModel,
+  lookupRouteByModelEndpoint,
+  lookupRouteByProvider,
+  resolveActiveProvider,
+  type ResolvedRoute,
+} from './providers.ts'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 export type Options = {
   port?: number
@@ -23,6 +32,7 @@ export type Options = {
   models?: string[]
   routes?: Route[]
   projects?: Record<string, string>
+  pickDirectory?: () => Promise<string | null | undefined>
 }
 const conflict = () => {
   throw Object.assign(Error(), { statusCode: 409 })
@@ -147,25 +157,55 @@ export function liveService(
     )
       return conflict()
     const meta = JSON.parse(old.route_json)
-    const model = selected ?? meta.model
-    const routes = [
-      opt.route,
-      ...(opt.models ?? []).map((model) => ({ ...opt.route, model })),
-      ...(opt.routes ?? []),
-    ]
-    const route = routes.find((r) => r.model === model)
-    const previousRoute = routes.find(
-      (r) => r.model === meta.model && r.endpoint === meta.endpoint,
-    )
-    if (!route || !previousRoute) return conflict()
+    const providerRoute = meta.providerId
+      ? lookupRouteByProvider(db, opt, meta.providerId)
+      : undefined
+    const previousRoute: ResolvedRoute | undefined = meta.providerId
+      ? providerRoute
+      : lookupRouteByModelEndpoint(db, opt, meta.model, meta.endpoint)
+    let route: ResolvedRoute | undefined
+    if (selected !== undefined) {
+      // Explicit legacy model selection always resolves by model name.
+      route = lookupRouteByModel(db, opt, selected)
+    } else if (meta.providerId) {
+      // Never silently retarget a session whose provider has gone away to
+      // another provider that happens to share a model name or endpoint.
+      route = providerRoute
+    } else {
+      route =
+        lookupRouteByModelEndpoint(db, opt, meta.model, meta.endpoint) ??
+        lookupRouteByModel(db, opt, meta.model)
+    }
+    if (!previousRoute) {
+      if (meta.providerId)
+        throw new WorkspaceError(
+          '原模型供应商已不可用，请新建会话或在设置中恢复该供应商',
+          409,
+        )
+      return conflict()
+    }
+    if (!route)
+      throw new WorkspaceError(
+        selected !== undefined
+          ? '所选模型未配置或已移除，请刷新后重试'
+          : '模型供应商不可用，请新建会话',
+        409,
+      )
+    if (route.providerId === BUILTIN_PROVIDER_ID && !opt.route.key)
+      throw new WorkspaceError(
+        'OpenCode Go 未配置密钥，请在设置中选择模型供应商',
+        403,
+      )
+    const model = route.model
     // Previously sent history may only cross endpoints inside an isolated loopback test.
     if (
       route.endpoint !== meta.endpoint &&
-      ![route, previousRoute].every(
-        (r) => new URL(r.endpoint).hostname === '127.0.0.1',
-      )
+      ![route.endpoint, meta.endpoint].every(isLoopbackEndpoint)
     )
-      return conflict()
+      throw new WorkspaceError(
+        '模型供应商地址已变更，已有会话不会把历史发送到新地址，请新建会话',
+        409,
+      )
     const switching = model !== meta.model
     if (switching && old.state !== 'finished') return conflict()
     const base = join(opt.dir, 'dsh', s.mode, sid)
@@ -176,6 +216,7 @@ export function liveService(
       ...meta,
       model,
       endpoint: route.endpoint,
+      providerId: route.providerId,
       branch,
     })
     const ref: Citation | undefined = meta.ref
@@ -446,12 +487,14 @@ export function liveService(
       const ref = cat?.preview
       if (ref?.sha !== snapshotSha) return conflict()
       const id = create(db, pid, mode)
+      const active = resolveActiveProvider(db, opt)
       db.prepare(
         "UPDATE runtime_segments SET profile_sha='new',route_json=? WHERE session_id=?",
       ).run(
         JSON.stringify({
-          model: opt.route.model,
-          endpoint: opt.route.endpoint,
+          model: active.model,
+          endpoint: active.endpoint,
+          providerId: active.id,
           ref,
         }),
         id,

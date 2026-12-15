@@ -87,7 +87,7 @@ test('real DSH, reload during SSE and stop', async ({ page }, info) => {
     await page.getByText('预览发送内容').click()
     await expect(page.locator('pre')).toContainText('fixture_top')
     await page.screenshot({ path: info.outputPath('context.png') })
-    await page.getByRole('button', { name: '关闭面板' }).click()
+    await page.getByRole('button', { name: '收起侧栏' }).click()
     await page.getByRole('button', { name: /工程概览/ }).click()
     await expect(page.getByText('选择检查范围')).toBeVisible({ timeout: 18000 })
     await page.reload()

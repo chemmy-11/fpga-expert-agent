@@ -70,7 +70,7 @@ export async function gateway(
         signal: AbortSignal.any([signal, idle.signal]),
         headers: {
           'x-opencode-session': sessionId,
-          Authorization: 'Bearer ' + route.key,
+          ...(route.key ? { Authorization: 'Bearer ' + route.key } : {}),
           'Content-Type': 'application/json',
         },
         body,
