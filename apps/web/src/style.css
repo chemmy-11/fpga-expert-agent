@@ -5,11 +5,11 @@
     14px 'Segoe UI',
     'Microsoft YaHei UI',
     sans-serif;
-  color: #f0f1f3;
-  background: #1b1c1f;
-  --line: #393c43;
-  --muted: #abb0bb;
-  --accent: #95bcff;
+  color: #ececec;
+  background: #181818;
+  --line: #303030;
+  --muted: #a3a3a3;
+  --accent: #cfcfcf;
 }
 button,
 .brand,
@@ -30,7 +30,7 @@ button {
 button:hover,
 .active,
 .new {
-  background: #2a2c31;
+  background: #2c2c2c;
 }
 button:disabled {
   cursor: default;
@@ -51,12 +51,12 @@ nav,
 aside {
   display: flex;
   flex-direction: column;
-  background: #141517;
+  background: #1c1c1c;
   width: 244px;
   padding: 0 13px;
   overflow: auto;
   flex: none;
-  border-right: 1px solid #25272b;
+  border-right: 1px solid #2a2a2a;
 }
 nav button,
 footer {
@@ -91,7 +91,7 @@ footer i,
 }
 small {
   font-size: 12px;
-  color: #9096a2;
+  color: #969696;
   letter-spacing: 0.04em;
 }
 nav small {
@@ -113,7 +113,7 @@ nav small {
 }
 .history div {
   padding: 7px 12px;
-  color: #888e98;
+  color: #8d8d8d;
 }
 .history svg {
   width: 14px;
@@ -129,7 +129,7 @@ header b {
 }
 footer {
   margin-top: auto;
-  border-top: 1px solid #27292d;
+  border-top: 1px solid #292929;
   padding: 17px 8px;
   color: var(--muted);
   font-size: 12px;
@@ -162,7 +162,7 @@ header > svg {
 }
 header b {
   font-weight: 500;
-  color: #e1e2e5;
+  color: #e2e2e2;
 }
 section {
   flex: 1;
@@ -184,9 +184,9 @@ article,
 }
 .hero {
   display: inline-flex;
-  border: 1px solid #414959;
-  background: #252c38;
-  color: #a6c5fc;
+  border: 1px solid #484848;
+  background: #2b2b2b;
+  color: #c2c2c2;
   padding: 13px;
   border-radius: 17px;
 }
@@ -210,13 +210,13 @@ p {
   text-align: left;
   gap: 8px;
   padding: 18px;
-  background: #212327;
-  border: 1px solid #34363c;
+  background: #232323;
+  border: 1px solid #363636;
   border-radius: 14px;
 }
 .prompts button:hover {
-  background: #282c33;
-  border-color: #586682;
+  background: #2c2c2c;
+  border-color: #656565;
 }
 .prompts strong {
   font-weight: 500;
@@ -230,14 +230,14 @@ p {
   padding: 15px 0 17px;
 }
 .box {
-  background: #25272c;
-  border: 1px solid #40434b;
+  background: #272727;
+  border: 1px solid #434343;
   border-radius: 18px;
   padding: 13px;
   box-shadow: 0 5px 16px #1112;
 }
 .box:focus-within {
-  border-color: #64728a;
+  border-color: #717171;
 }
 textarea {
   width: 100%;
@@ -254,26 +254,26 @@ textarea {
 }
 .bar span {
   margin-left: 10px;
-  color: #999fab;
+  color: #9f9f9f;
 }
 .bar button {
   padding: 6px 10px;
 }
 .chosen {
-  background: #393d45;
+  background: #3d3d3d;
   color: white;
 }
 .bar .send {
   border-radius: 50%;
   padding: 9px;
-  background: #e1eaff;
-  color: #141517;
+  background: #eaeaea;
+  color: #151515;
 }
 .composer p {
   text-align: center;
   font-size: 12px;
   margin-top: 11px;
-  color: #9499a3;
+  color: #999999;
 }
 article {
   padding: 32px 0;
@@ -291,7 +291,7 @@ article {
   max-width: 84%;
   width: fit-content;
   padding: 10px 17px;
-  background: #30333a;
+  background: #333333;
   border-radius: 17px;
 }
 .assistant strong {
@@ -299,8 +299,8 @@ article {
   margin-bottom: 10px;
 }
 .ref {
-  background: #252c38;
-  color: #b6ceff;
+  background: #2b2b2b;
+  color: #cccccc;
   margin-top: 12px;
   font:
     13px Consolas,
@@ -308,11 +308,11 @@ article {
 }
 aside {
   width: min(380px, 93%);
-  border-left: 1px solid #33353c;
+  border-left: 1px solid #353535;
   padding: 0;
 }
 aside header {
-  border-bottom: 1px solid #303239;
+  border-bottom: 1px solid #323232;
 }
 .details {
   padding: 22px;
@@ -333,7 +333,7 @@ code {
   margin-bottom: 18px;
 }
 pre {
-  background: #23252a;
+  background: #252525;
   border-radius: 10px;
   padding: 14px;
 }
@@ -387,7 +387,7 @@ code {
 .context,
 .approval {
   font-size: 13px;
-  color: #b1c1db;
+  color: #bfbfbf;
   margin: 0 6px 8px;
 }
 .context,
@@ -403,7 +403,7 @@ code {
   color: var(--accent);
 }
 .approval {
-  background: #23262c;
+  background: #262626;
   padding: 14px;
   border-radius: 14px;
   max-height: 35vh;
@@ -412,26 +412,26 @@ code {
 .approval button {
   display: inline-flex;
   margin-right: 8px;
-  background: #353c49;
+  background: #3b3b3b;
   margin-top: 10px;
 }
 .approval input[type='text'] {
-  background: #17191f;
+  background: #191919;
   padding: 8px;
   width: 100%;
   margin-top: 8px;
 }
 .approval input,
 .context input {
-  accent-color: #96baff;
+  accent-color: #b7b7b7;
 }
 .explorer {
   margin: auto;
   width: min(1100px, 95vw);
   height: min(780px, 92dvh);
-  background: #1b1c20;
-  color: #e2e6ec;
-  border: 1px solid #3b4049;
+  background: #1c1c1c;
+  color: #e6e6e6;
+  border: 1px solid #404040;
   border-radius: 16px;
   padding: 0 20px 18px;
   overflow: hidden;
@@ -455,7 +455,7 @@ code {
 }
 .explorer p,
 .usage {
-  color: #a9b2c0;
+  color: #b1b1b1;
   font-size: 12px;
   margin: 8px 0;
   overflow-wrap: anywhere;
@@ -476,7 +476,7 @@ code {
 .inline-ref {
   display: inline;
   padding: 2px 6px;
-  background: #283242;
+  background: #313131;
   font-size: 12px;
 }
 .explore-grid {
@@ -485,7 +485,7 @@ code {
   min-height: 0;
   flex: 1;
   margin-top: 12px;
-  border-top: 1px solid #33363d;
+  border-top: 1px solid #363636;
 }
 .tree,
 .reader {
@@ -494,7 +494,7 @@ code {
   padding: 12px 14px 12px 0;
 }
 .tree {
-  border-right: 1px solid #33363d;
+  border-right: 1px solid #363636;
 }
 .tree button {
   width: 100%;
@@ -515,9 +515,9 @@ code {
 }
 .explorer input:not([type='checkbox']),
 .explorer select {
-  background: #111317;
+  background: #131313;
   padding: 8px;
-  border: 1px solid #383c45;
+  border: 1px solid #3c3c3c;
   border-radius: 7px;
   width: 100%;
   margin: 6px 0;
@@ -528,7 +528,7 @@ code {
   flex-direction: column;
 }
 .reader pre {
-  background: #141519;
+  background: #151515;
   padding: 14px 8px;
   overflow: auto;
   white-space: pre;
@@ -540,7 +540,7 @@ code {
   border-radius: 8px;
 }
 .reader pre span {
-  color: #7c889c;
+  color: #878787;
   display: inline-block;
   min-width: 52px;
   text-align: right;
@@ -552,14 +552,14 @@ code {
 }
 .empty-reader {
   margin: auto;
-  color: #8894a7;
+  color: #939393;
   text-align: center;
 }
 .empty-reader svg {
   margin: auto;
 }
 .piece {
-  border-bottom: 1px solid #383c44;
+  border-bottom: 1px solid #3c3c3c;
 }
 @media (max-width: 700px) {
   .explore-grid {
@@ -588,7 +588,7 @@ code {
   display: flex;
   gap: 4px;
   margin: 8px 0;
-  border-block: 1px solid #292c33;
+  border-block: 1px solid #2c2c2c;
   padding-block: 6px;
 }
 .op-links button {
@@ -613,21 +613,21 @@ code {
 }
 .ops .tree .active,
 .ops .plan {
-  background: #202c38;
+  background: #2a2a2a;
   border-radius: 10px;
 }
 .ops .plan,
 .ops .piece {
   padding: 14px 10px;
   margin-top: 12px;
-  border-top: 1px solid #323740;
+  border-top: 1px solid #373737;
   overflow-wrap: anywhere;
 }
 .ops .pill {
   font-size: 11px;
   display: inline-block;
-  color: #bac3d2;
-  background: #323743;
+  color: #c2c2c2;
+  background: #373737;
   border-radius: 12px;
   padding: 3px 9px;
   white-space: nowrap;
@@ -649,8 +649,8 @@ code {
   color: #ffda94;
 }
 .ops textarea {
-  background: #101216;
-  border: 1px solid #383c45;
+  background: #121212;
+  border: 1px solid #3c3c3c;
   display: block;
   resize: vertical;
   width: 100%;
@@ -691,5 +691,5 @@ code {
 .answer-actions button {
   font-size: 12px;
   color: var(--accent);
-  border: 1px solid #333942;
+  border: 1px solid #383838;
 }

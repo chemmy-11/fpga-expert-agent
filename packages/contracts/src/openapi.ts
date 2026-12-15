@@ -62,7 +62,7 @@ function localPost(body: string, description = '本机操作结果') {
 }
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'FPGA Expert Agent', version: '1.0.1' },
+  info: { title: 'FPGA Expert Agent', version: '1.0.2' },
   servers: [{ url: '/api/v1' }],
   components: {
     schemas,

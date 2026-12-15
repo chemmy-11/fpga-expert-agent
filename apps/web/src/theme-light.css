@@ -1,0 +1,773 @@
+/* FPGA Expert Agent — light theme overrides (v1.0.2)
+ * 作用域：<html data-theme="light">。只覆盖颜色、边框、阴影与渐变，
+ * 不改动布局尺寸、动画与深色主题。
+ * 选择器统一带 :root[data-theme='light']，不依赖样式导入顺序。
+ */
+
+/* --------------------------------------------------------------------------
+ * 1. 根变量与全局基础
+ * ------------------------------------------------------------------------ */
+:root[data-theme='light'] {
+  color-scheme: light;
+  color: #1d2633;
+  background: #f3f5f8;
+  --line: #d8dee8;
+  --muted: #5b6576;
+  --accent: #245fc4;
+}
+
+:root[data-theme='light'] body {
+  background: #f3f5f8;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] ::selection {
+  background: #cfe0ff;
+  color: #10233f;
+}
+
+:root[data-theme='light'] input,
+:root[data-theme='light'] textarea,
+:root[data-theme='light'] select {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] input::placeholder,
+:root[data-theme='light'] textarea::placeholder {
+  color: #5f6c7f;
+  opacity: 1;
+}
+
+:root[data-theme='light'] input[type='checkbox'],
+:root[data-theme='light'] input[type='radio'] {
+  accent-color: #245fc4;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. style.css：左侧导航、工作台聊天区
+ * ------------------------------------------------------------------------ */
+:root[data-theme='light'] button:hover,
+:root[data-theme='light'] .active,
+:root[data-theme='light'] .new {
+  background: #e7eef9;
+}
+
+:root[data-theme='light'] .active {
+  color: #163f7a;
+}
+
+:root[data-theme='light'] small {
+  color: #566274;
+}
+
+/* :not(.settings-nav) 避免盖掉设置弹窗自己的目录底色变量。 */
+:root[data-theme='light'] nav:not(.settings-nav),
+:root[data-theme='light'] aside {
+  background: #ffffff;
+  border-color: #d8dee8;
+}
+
+:root[data-theme='light'] .picked {
+  color: #17457f;
+}
+
+:root[data-theme='light'] .history div {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] nav footer {
+  border-top-color: #d8dee8;
+}
+
+:root[data-theme='light'] i {
+  background: #b26b09;
+}
+
+:root[data-theme='light'] .ok {
+  background: #15875b;
+}
+
+:root[data-theme='light'] header b {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .hero {
+  border-color: #c6d7f0;
+  background: #e8f0fd;
+  color: #245fc4;
+}
+
+:root[data-theme='light'] .prompts button {
+  background: #ffffff;
+  border-color: #d8dee8;
+  box-shadow: 0 2px 7px #1b33520a;
+}
+
+:root[data-theme='light'] .prompts button:hover {
+  background: #f1f6fe;
+  border-color: #8aa8d6;
+}
+
+:root[data-theme='light'] .box {
+  background: #ffffff;
+  border-color: #c4d0e0;
+  box-shadow: 0 5px 16px #1b335214;
+}
+
+:root[data-theme='light'] .box:focus-within {
+  border-color: #245fc4;
+  box-shadow:
+    0 0 0 3px #245fc421,
+    0 6px 18px #1b335212;
+}
+
+:root[data-theme='light'] .bar span {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] .chosen {
+  background: #dbe7fa;
+  color: #17457f;
+}
+
+:root[data-theme='light'] .bar .send {
+  background: #245fc4;
+  color: #ffffff;
+}
+
+:root[data-theme='light'] .bar .send:hover:not(:disabled) {
+  background: #1c50a6;
+  color: #ffffff;
+}
+
+:root[data-theme='light'] .composer p {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] .user {
+  background: #e4ebf6;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .ref {
+  background: #e9f1fd;
+  color: #1d4f9e;
+}
+
+:root[data-theme='light'] aside header {
+  border-bottom-color: #d8dee8;
+}
+
+:root[data-theme='light'] pre {
+  background: #f1f4f9;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] code {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] [role='alert'] {
+  color: #b42318;
+}
+
+:root[data-theme='light'] .context,
+:root[data-theme='light'] .approval {
+  color: #334155;
+}
+
+:root[data-theme='light'] .approval {
+  background: #f1f5fb;
+  box-shadow: inset 0 0 0 1px #d8e0ec;
+}
+
+:root[data-theme='light'] .approval button {
+  background: #e3ebf7;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .approval input[type='text'] {
+  background: #ffffff;
+  color: #1d2633;
+  box-shadow: inset 0 0 0 1px #7e8ea4;
+}
+
+:root[data-theme='light'] .approval input[type='text']:focus {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 1px #245fc4,
+    0 0 0 3px #245fc421;
+}
+
+:root[data-theme='light'] .approval input,
+:root[data-theme='light'] .context input {
+  accent-color: #245fc4;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. style.css：资源浏览器与工作台（共享 .explorer / .ops 组件）
+ * ------------------------------------------------------------------------ */
+:root[data-theme='light'] .explorer {
+  background: #f8fafc;
+  color: #1d2633;
+  border-color: #c9d4e2;
+  box-shadow: 0 24px 70px #0f172a33;
+}
+
+/* 侧栏内嵌的工作台在深色下就是透明底，浅色下继续保持透明。 */
+:root[data-theme='light'] .workbench-body.explorer {
+  background: transparent;
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .explorer::backdrop {
+  background: #0f172a66;
+}
+
+:root[data-theme='light'] .explorer p,
+:root[data-theme='light'] .usage {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] .inline-ref {
+  background: #e6eefc;
+}
+
+:root[data-theme='light'] .explore-grid {
+  border-top-color: #d8dee8;
+}
+
+:root[data-theme='light'] .tree {
+  border-right-color: #d8dee8;
+}
+
+:root[data-theme='light'] .explorer input:not([type='checkbox']),
+:root[data-theme='light'] .explorer select {
+  background: #ffffff;
+  color: #1d2633;
+  border-color: #7e8ea4;
+}
+
+:root[data-theme='light'] .explorer input:not([type='checkbox']):focus-visible,
+:root[data-theme='light'] .explorer select:focus-visible {
+  outline: 2px solid #245fc4;
+  outline-offset: 1px;
+}
+
+:root[data-theme='light'] .reader pre {
+  background: #f1f4f9;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .reader pre span {
+  color: #5e6b7f;
+}
+
+:root[data-theme='light'] .empty-reader {
+  color: #5b6576;
+}
+
+:root[data-theme='light'] .piece {
+  border-bottom-color: #d8dee8;
+}
+
+:root[data-theme='light'] .op-links {
+  border-top-color: #d8dee8;
+  border-bottom-color: #d8dee8;
+}
+
+:root[data-theme='light'] .ops .tree .active,
+:root[data-theme='light'] .ops .plan {
+  background: #e7f0fc;
+}
+
+:root[data-theme='light'] .ops .tree .active {
+  color: #17457f;
+}
+
+:root[data-theme='light'] .ops .plan,
+:root[data-theme='light'] .ops .piece {
+  border-top-color: #d8dee8;
+}
+
+:root[data-theme='light'] .ops .pill {
+  color: #3d4b60;
+  background: #e6ebf2;
+}
+
+:root[data-theme='light'] .ops .pass,
+:root[data-theme='light'] .ops .done,
+:root[data-theme='light'] .ops .succeeded {
+  color: #0f5f43;
+  background: #dff3ea;
+}
+
+:root[data-theme='light'] .ops .failed,
+:root[data-theme='light'] .ops .fail,
+:root[data-theme='light'] .ops [role='alert'] {
+  color: #b42318;
+}
+
+:root[data-theme='light'] .ops .pill.failed,
+:root[data-theme='light'] .ops .pill.fail,
+:root[data-theme='light'] .ops .pill.insufficient,
+:root[data-theme='light'] .ops .pill.cancelled {
+  background: #fde9e7;
+}
+
+:root[data-theme='light'] .ops .running,
+:root[data-theme='light'] .ops .review,
+:root[data-theme='light'] .ops .pending_manual {
+  color: #7a4d06;
+}
+
+:root[data-theme='light'] .ops .pill.running,
+:root[data-theme='light'] .ops .pill.review,
+:root[data-theme='light'] .ops .pill.pending_manual,
+:root[data-theme='light'] .ops .pill.queued,
+:root[data-theme='light'] .ops .pill.waiting,
+:root[data-theme='light'] .ops .pill.blocked,
+:root[data-theme='light'] .ops .pill.cancelling {
+  color: #7a4d06;
+  background: #fdf0d5;
+}
+
+:root[data-theme='light'] .ops .pill.insufficient,
+:root[data-theme='light'] .ops .pill.cancelled {
+  color: #b42318;
+}
+
+:root[data-theme='light'] .ops textarea {
+  background: #ffffff;
+  border-color: #7e8ea4;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .ops textarea:focus {
+  border-color: #245fc4;
+  box-shadow: 0 0 0 3px #245fc421;
+}
+
+:root[data-theme='light'] .answer-actions button {
+  background: #ffffff;
+  border-color: #b9c8dc;
+}
+
+/* 旧版 aside 抽屉的兜底阴影（当前 DOM 只使用 .right-side）。 */
+@media (max-width: 1279px) {
+  :root[data-theme='light'] aside:not(.right-side) {
+    box-shadow: -10px 0 40px #0f172a24;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 4. sidebar.css：右侧工作台 Dock、左侧导航、开始页
+ * ------------------------------------------------------------------------ */
+:root[data-theme='light'] .right-dock {
+  background: #eef2f7;
+}
+
+:root[data-theme='light'] .right-side {
+  background: #ffffff;
+  border-left-color: #d8dee8;
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .side-head {
+  background: #f7f9fc;
+  border-bottom-color: #d8dee8;
+  color: #5b6576;
+}
+
+:root[data-theme='light'] .side-title b {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .side-head-actions button {
+  color: #4b5b70;
+}
+
+:root[data-theme='light'] .side-head-actions button:hover {
+  background: #e7eef9;
+  color: #163f7a;
+}
+
+:root[data-theme='light'] .side-rail {
+  background: #f0f3f8;
+  border-left-color: #d8dee8;
+}
+
+:root[data-theme='light'] .side-rail button {
+  color: #526075;
+  background: transparent;
+}
+
+:root[data-theme='light'] .side-rail button:hover {
+  color: #163f7a;
+  background: #e3ecfa;
+}
+
+:root[data-theme='light'] .side-rail button.active,
+:root[data-theme='light'] .side-rail button[aria-pressed='true'] {
+  color: #194a91;
+  background: #dce9fc;
+  box-shadow: inset 0 0 0 1px #9dbbe7;
+}
+
+:root[data-theme='light'] .resize-grip {
+  color: #5e6b7e;
+}
+
+:root[data-theme='light'] .resize-grip:hover,
+:root[data-theme='light'] .resize-grip:focus-visible {
+  color: #245fc4;
+  background: linear-gradient(
+    to right,
+    transparent,
+    #245fc426 40%,
+    #245fc426 60%,
+    transparent
+  );
+}
+
+:root[data-theme='light'] .workbench-body .tree {
+  border-bottom-color: #d8dee8;
+}
+
+:root[data-theme='light'] .nav-bottom {
+  background: #ffffff;
+  border-top-color: #d8dee8;
+}
+
+:root[data-theme='light'] .settings-entry {
+  color: #34445a;
+}
+
+:root[data-theme='light'] .settings-entry:hover {
+  color: #163f7a;
+  background: #e7eef9;
+}
+
+:root[data-theme='light'] .settings-entry svg {
+  color: #2c5f9e;
+}
+
+/* .mode-switch 的浅色规则由 sidebar.css 自带（优先级也高于此处的通用规则）。
+ * 开始页的浅色变量由 start-page.css 提供；这里只补通用 button:hover
+ * 可能盖掉的悬停态，并保留 --start-* 变量方案。 */
+:root[data-theme='light'] .start-page .start-item:hover {
+  color: var(--start-text);
+  background: var(--start-card-hover);
+  border-color: var(--start-border-hover);
+}
+
+/* 原 --start-kbd: #6c788b 对白底约 4.47:1，略加深到 ≥ 4.5:1。 */
+:root[data-theme='light'] .start-page .start-item kbd {
+  color: #5e6b7e;
+}
+
+@media (max-width: 1279px) {
+  :root[data-theme='light'] .right-dock {
+    box-shadow: -18px 0 56px #0f172a40;
+  }
+}
+
+@media (max-width: 959px) {
+  :root[data-theme='light'] .side-left {
+    box-shadow: 10px 0 40px #0f172a26;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 5. settings.css：设置对话框（含一级目录 / 主题选择 / 关于）
+ *    新增的 settings-* 目录、主题卡片与关于卡片大量使用变量，
+ *    在 .settings-dialog 上整体覆盖变量即可联动。
+ * ------------------------------------------------------------------------ */
+:root[data-theme='light'] .settings-dialog {
+  --settings-bg: #ffffff;
+  --settings-bg-deep: #f3f6fa;
+  --settings-panel: #f7f9fc;
+  --settings-line: #d5ddea;
+  --settings-line-soft: #e3e9f1;
+  --settings-text: #1d2633;
+  --settings-muted: #4f5d70;
+  --settings-dim: #56657a;
+  --settings-accent: #245fc4;
+  --settings-accent-deep: #e4eefc;
+  --settings-accent-line: #a9c4ea;
+  color-scheme: light;
+  color: var(--settings-text);
+  background: var(--settings-bg);
+  border-color: var(--settings-line);
+  box-shadow:
+    0 28px 90px #0f172a3d,
+    0 0 0 1px #ffffffd9 inset;
+}
+
+/* 保留深色半透明遮罩，弹窗本体为浅色。 */
+
+:root[data-theme='light'] .settings-dialog .settings-header {
+  background: linear-gradient(180deg, #ffffff 0%, #f5f8fc 100%);
+  border-bottom-color: var(--settings-line-soft);
+}
+
+:root[data-theme='light'] .settings-dialog .settings-heading-icon {
+  border-color: #b9cde9;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-close {
+  color: var(--settings-muted);
+  background: transparent;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-close:hover {
+  color: #163f7a;
+  background: #e8eef8;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-body {
+  scrollbar-color: #b4c0d2 transparent;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-body::-webkit-scrollbar-thumb {
+  background: #b4c0d2;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn {
+  color: #26364a;
+  background: #eef2f8;
+  border-color: #cbd6e5;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn:hover:not(:disabled) {
+  color: #163f7a;
+  background: #e0eafa;
+  border-color: #9db7dd;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn-add {
+  color: #174b92;
+  background: #e6effc;
+  border-color: #b4caeb;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-btn-add:hover:not(:disabled) {
+  color: #123f80;
+  background: #d9e8fb;
+  border-color: #8fafd9;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn-primary {
+  color: #174b92;
+  background: var(--settings-accent-deep);
+  border-color: var(--settings-accent-line);
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-btn-primary:hover:not(:disabled) {
+  color: #123f80;
+  background: #d6e6fb;
+  border-color: #8fafd9;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn-save {
+  color: #ffffff;
+  background: #245fc4;
+  border-color: #245fc4;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-btn-save:hover:not(:disabled) {
+  color: #ffffff;
+  background: #1c50a6;
+  border-color: #1c50a6;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-btn-danger {
+  color: #a52a20;
+  background: #fdecea;
+  border-color: #e6a9a2;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-btn-danger:hover:not(:disabled) {
+  color: #7f1d16;
+  background: #fbdcd8;
+  border-color: #d0837a;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-btn-delete:hover:not(:disabled) {
+  color: #a52a20;
+  background: #fdebe8;
+  border-color: #e3aca5;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-busy {
+  color: #1d4c8c;
+  background: #eaf2fd;
+  border-color: #b8cfea;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-notice {
+  color: #0f5a3f;
+  background: #e4f5ee;
+  border-color: #a9d9c8;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-alert {
+  color: #a3261c;
+  background: #fdece9;
+  border-color: #ecb2ab;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-offline {
+  color: #7a4d06;
+  background: #fff5dd;
+  border-color: #ecd39a;
+  border-left-color: #c88a16;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-offline svg {
+  color: #8a5507;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-mock {
+  border-color: #b9c5d6;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-mock strong {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-form {
+  background: #f6f8fc;
+  border-color: #cfd9e7;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-form-title {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-field > label {
+  color: #34445a;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-input {
+  color: #1d2633;
+  background: #ffffff;
+  border-color: #7e8ea4;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-input::placeholder {
+  color: #5f6c7f;
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-input:hover:not(:disabled) {
+  border-color: #5c7fb5;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-input:focus {
+  border-color: #245fc4;
+  box-shadow: 0 0 0 3px #245fc42e;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-provider-current {
+  background: linear-gradient(180deg, #eef5ff 0%, #f7faff 100%);
+  border-color: #a8c3ea;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-provider-editing {
+  border-color: #5a86c7;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-provider-name {
+  color: #1d2633;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-tag {
+  color: #40516a;
+  background: #edf1f7;
+  border-color: #cfd8e5;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-tag-active {
+  color: var(--settings-accent);
+  background: #e3eefc;
+  border-color: #aac5e8;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-tag-builtin {
+  color: #47566b;
+  background: #eef2f7;
+  border-color: #cbd5e2;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-meta-value {
+  color: #2d3d52;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-key-saved {
+  color: #0f6648;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-key-missing {
+  color: #7f5308;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-confirm-text {
+  color: #a3261c;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-footer-note {
+  color: #536175;
+}
+
+:root[data-theme='light'] .settings-dialog .settings-checkbox {
+  color: #34445a;
+}
+
+/* 一级目录与主题选项的浅色底色来自 --settings-* 变量；
+ * 以下仅保护它们自己的 hover/选中态不被通用 button:hover 覆盖。 */
+:root[data-theme='light'] .settings-dialog .settings-nav-item:hover {
+  color: var(--settings-text);
+  background: var(--settings-panel);
+}
+
+:root[data-theme='light'] .settings-dialog .settings-nav-item-active,
+:root[data-theme='light']
+  .settings-dialog
+  .settings-nav-item[aria-current='page'],
+:root[data-theme='light'] .settings-dialog .settings-nav-item-active:hover,
+:root[data-theme='light']
+  .settings-dialog
+  .settings-nav-item[aria-current='page']:hover {
+  color: var(--settings-accent);
+  background: var(--settings-accent-deep);
+  border-color: var(--settings-accent-line);
+}
+
+:root[data-theme='light'] .settings-dialog .settings-theme-option:hover {
+  background: var(--settings-bg);
+  border-color: var(--settings-accent-line);
+}
+
+:root[data-theme='light']
+  .settings-dialog
+  .settings-theme-option[aria-pressed='true'],
+:root[data-theme='light']
+  .settings-dialog
+  .settings-theme-option[aria-pressed='true']:hover {
+  background: var(--settings-accent-deep);
+  border-color: var(--settings-accent);
+}

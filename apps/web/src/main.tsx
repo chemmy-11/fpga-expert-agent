@@ -1,10 +1,9 @@
 import { createRoot } from 'react-dom/client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, type CSSProperties } from 'react'
 import {
   Square,
   Cpu,
   PanelLeft,
-  PanelRight,
   PanelRightClose,
   PanelRightOpen,
   SquarePen,
@@ -16,7 +15,6 @@ import {
   MessageSquare,
   Plus,
   ArrowUpRight,
-  X,
   FlaskConical,
   Check,
   Copy,
@@ -26,6 +24,7 @@ import {
   CircuitBoard,
   Settings as SettingsIcon,
   GripVertical,
+  Compass,
 } from 'lucide-react'
 import {
   snapshot,
@@ -36,11 +35,21 @@ import {
 } from '../../../packages/contracts/src/index.ts'
 import './style.css'
 import './sidebar.css'
+import './theme-light.css'
 import { Workbench, workbenchSections } from './Workbench.tsx'
 import { Explorer } from './Explorer.tsx'
 import { Settings as SettingsPanel } from './Settings.tsx'
+import { StartPage } from './StartPage.tsx'
+import {
+  applyTheme,
+  readTheme,
+  saveTheme,
+  watchSystemTheme,
+  type ThemeMode,
+} from './theme.ts'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 const emptyPlan: ContextPlan = { items: [], budget: 6000, intent: 'auto' }
+applyTheme(readTheme())
 
 let csrf = ''
 async function request(path: string, body?: unknown, mock = true) {
@@ -90,6 +99,7 @@ function App() {
   })
   const [resizing, setResizing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [theme, setTheme] = useState<ThemeMode>(() => readTheme())
   const [reference, setReference] = useState<Citation>()
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
@@ -97,6 +107,10 @@ function App() {
   const [copied, setCopied] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
+  const leftNavRef = useRef<HTMLElement>(null)
+  const leftOpenRef = useRef<HTMLButtonElement>(null)
+  const rightDockRef = useRef<HTMLDivElement>(null)
+  const rightOpenRef = useRef<HTMLButtonElement>(null)
   const current = store.sessions.find((s) => s.id === sid)
   const pid = current?.projectId ?? project
   const kind = current?.mode ?? mode
@@ -108,7 +122,7 @@ function App() {
   const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
   const [answerSeed, setAnswerSeed] = useState('')
   const [answerSeedVersion, setAnswerSeedVersion] = useState(0)
-  const [panel, setPanel] = useState('任务')
+  const [panel, setPanel] = useState('')
   const [explorer, setExplorer] = useState('')
   const [compare, setCompare] = useState<Citation>()
   const [attached, setAttached] = useState(false)
@@ -210,9 +224,18 @@ function App() {
     setRight(true)
     if (innerWidth < 960) setLeft(false)
   }
+  function closeLeftNav() {
+    const restoreFocus = !!leftNavRef.current?.contains(document.activeElement)
+    setLeft(false)
+    if (restoreFocus) requestAnimationFrame(() => leftOpenRef.current?.focus())
+  }
   function collapseRight() {
+    const restoreFocus = !!rightDockRef.current?.contains(
+      document.activeElement,
+    )
     setRight(false)
     setAnswerSeed('')
+    if (restoreFocus) requestAnimationFrame(() => rightOpenRef.current?.focus())
   }
   function toggleRight() {
     if (right) collapseRight()
@@ -252,11 +275,12 @@ function App() {
       }
       if (e.key === 'Escape') {
         collapseRight()
-        if (innerWidth < 960) setLeft(false)
+        if (innerWidth < 960) closeLeftNav()
       }
       if (e.ctrlKey && e.key.toLowerCase() === 'b') {
         e.preventDefault()
-        setLeft((l) => !l)
+        if (left) closeLeftNav()
+        else setLeft(true)
       }
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'e') {
         e.preventDefault()
@@ -277,6 +301,21 @@ function App() {
       /* The sidebar still resizes when storage is unavailable. */
     }
   }, [rightWidth])
+  useEffect(() => {
+    const clamp = () => {
+      setRightWidth((width) =>
+        Math.round(Math.min(widthLimit(), Math.max(320, width))),
+      )
+    }
+    clamp()
+    window.addEventListener('resize', clamp)
+    return () => window.removeEventListener('resize', clamp)
+  }, [left, right])
+  useEffect(() => {
+    applyTheme(theme)
+    saveTheme(theme)
+    return watchSystemTheme(theme, () => applyTheme('system'))
+  }, [theme])
   useEffect(() => {
     if (!resizing) return
     const move = (event: PointerEvent) => {
@@ -401,7 +440,7 @@ function App() {
   const SectionIcon =
     workbenchSections.find(
       ([sectionName]) => sectionName === shownPanel,
-    )?.[1] ?? Layers
+    )?.[1] ?? Compass
   const modelLabel = store.mock
     ? 'Mock'
     : store.model === 'offline'
@@ -412,8 +451,9 @@ function App() {
           (store.model === 'deepseek-v4.1-flash'
             ? 'DeepSeek Flash'
             : (store.model ?? '')))
+  const dockStyle = { '--right-width': `${rightWidth}px` } as CSSProperties
   return (
-    <div className="flex h-dvh">
+    <div className="flex h-dvh app-shell">
       {explorer && (
         <Explorer
           pid={pid}
@@ -434,97 +474,125 @@ function App() {
           }}
         />
       )}
-      {left && (
-        <nav>
-          <div className="brand">
-            <Cpu size={22} /> FPGA Expert{' '}
-            <button aria-label="收起导航" onClick={() => setLeft(false)}>
-              <PanelLeft />
+      <nav
+        ref={leftNavRef}
+        className={'side-left' + (left ? ' open' : ' collapsed')}
+        aria-label="主导航"
+        aria-hidden={!left || undefined}
+        inert={!left || undefined}
+      >
+        <div className="brand">
+          <Cpu size={22} /> FPGA Expert{' '}
+          <button aria-label="收起导航" onClick={closeLeftNav}>
+            <PanelLeft />
+          </button>
+        </div>
+        <div className="mode-switch" role="group" aria-label="会话模式">
+          {(['chat', 'build'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={m === kind ? 'active' : ''}
+              aria-pressed={m === kind}
+              title="切换模式会新建会话"
+              onClick={() => {
+                if (m !== kind) select('', pid, m)
+              }}
+            >
+              {m === 'chat' ? <MessageSquare /> : <Terminal />}
+              <span>{m === 'chat' ? 'Chat' : 'Build'}</span>
             </button>
-          </div>
+          ))}
+        </div>
+        <div className="side-actions">
           <button className="new" onClick={() => select('')}>
             <SquarePen />
             新会话
           </button>
           {!store.mock && (
-            <button onClick={() => setExplorer('挂载')}>
-              <FolderOpen />
-              挂载工程
-            </button>
-          )}
-          <small>工作区 · EIF</small>
-          {store.projects.map((p) => (
-            <div key={p.id}>
-              <button
-                className={'project ' + (pid === p.id ? 'picked' : '')}
-                onClick={() => select('', p.id)}
-              >
+            <>
+              <button onClick={() => setExplorer('挂载')}>
                 <FolderOpen />
-                {p.name}
-                {pid === p.id ? <ChevronDown /> : <ChevronRight />}
+                挂载工程
               </button>
-              {pid === p.id && (
-                <div className="history">
-                  {store.sessions
-                    .filter((s) => s.projectId === pid)
-                    .map((s) => (
-                      <button
-                        key={s.id}
-                        title={s.title}
-                        className={sid === s.id ? 'active' : ''}
-                        onClick={() => select(s.id)}
-                      >
-                        {s.mode === 'chat' ? <MessageSquare /> : <Terminal />}
-                        <span>{s.title}</span>
-                      </button>
-                    ))}
-                  {!store.sessions.some((s) => s.projectId === pid) && (
-                    <div>暂无会话</div>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
-          <div className="nav-bottom">
+              <button onClick={() => setExplorer('文件')}>
+                <FileCode2 />
+                工程文件
+              </button>
+            </>
+          )}
+        </div>
+        <small className="nav-section-label">项目</small>
+        {store.projects.map((p) => (
+          <div key={p.id}>
             <button
-              className="settings-entry"
-              aria-label="设置"
-              title="设置"
-              onClick={() => setSettingsOpen(true)}
+              className={'project ' + (pid === p.id ? 'picked' : '')}
+              onClick={() => select('', p.id)}
             >
-              <SettingsIcon />
-              设置
+              <FolderOpen />
+              {p.name}
+              {pid === p.id ? <ChevronDown /> : <ChevronRight />}
             </button>
-            <footer>
-              <FlaskConical />
-              {store.mock
-                ? '模拟环境'
-                : store.model === 'offline'
-                  ? '本机工程'
-                  : 'DSH Runtime'}{' '}
-              <i className={online ? 'ok' : ''} />
-              {online ? '已连接' : '连接中'}
-            </footer>
+            {pid === p.id && (
+              <div className="history">
+                {store.sessions
+                  .filter((s) => s.projectId === pid)
+                  .map((s) => (
+                    <button
+                      key={s.id}
+                      title={s.title}
+                      className={sid === s.id ? 'active' : ''}
+                      onClick={() => select(s.id)}
+                    >
+                      {s.mode === 'chat' ? <MessageSquare /> : <Terminal />}
+                      <span>{s.title}</span>
+                    </button>
+                  ))}
+                {!store.sessions.some((s) => s.projectId === pid) && (
+                  <div>暂无会话</div>
+                )}
+              </div>
+            )}
           </div>
-        </nav>
-      )}
+        ))}
+        <div className="nav-bottom">
+          <button
+            className="settings-entry"
+            aria-label="设置"
+            title="设置"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <SettingsIcon />
+            设置
+          </button>
+          <footer>
+            <FlaskConical />
+            {store.mock
+              ? '模拟环境'
+              : store.model === 'offline'
+                ? '本机工程'
+                : 'DSH Runtime'}{' '}
+            <i className={online ? 'ok' : ''} />
+            {online ? '已连接' : '连接中'}
+          </footer>
+        </div>
+      </nav>
       <main>
         <header>
           {!left && (
-            <button aria-label="展开导航" onClick={() => setLeft(true)}>
+            <button
+              ref={leftOpenRef}
+              aria-label="展开导航"
+              onClick={() => setLeft(true)}
+            >
               <PanelLeft />
             </button>
           )}
           <span>{options?.name}</span>
           <ChevronRight />
           <b>{current?.title ?? '新会话'}</b>
-          {!store.mock && (
-            <button className="browse" onClick={() => setExplorer('文件')}>
-              <FileCode2 />
-              工程文件
-            </button>
-          )}
           <button
+            ref={rightOpenRef}
             aria-label={right ? '收起工作台' : '展开工作台'}
             aria-expanded={right}
             title="右侧工作台"
@@ -808,18 +876,6 @@ function App() {
               >
                 <Plus />
               </button>
-              {(['chat', 'build'] as const).map((m) => (
-                <button
-                  title="切换模式会新建会话"
-                  key={m}
-                  className={m === kind ? 'chosen' : ''}
-                  onClick={() => {
-                    if (m !== kind) select('', pid, m)
-                  }}
-                >
-                  {m === 'chat' ? 'Chat' : 'Build'}
-                </button>
-              ))}
               <span
                 title={
                   store.provider
@@ -880,156 +936,131 @@ function App() {
           </p>
         </div>
       </main>
-      <div className={'right-dock' + (right ? ' open' : ' collapsed')}>
-        {right && (
-          <aside
-            className="right-side"
-            style={{ width: rightWidth }}
-            aria-label="右侧栏"
-          >
-            <div
-              className="resize-grip"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="调整右侧栏宽度"
-              aria-valuemin={320}
-              aria-valuemax={760}
-              aria-valuenow={rightWidth}
-              tabIndex={0}
-              title="拖动调整宽度，双击恢复默认"
-              onPointerDown={(e) => {
-                if (e.button !== 0) return
+      <div
+        ref={rightDockRef}
+        className={'right-dock' + (right ? ' open' : ' collapsed')}
+        style={dockStyle}
+        aria-hidden={!right || undefined}
+        inert={!right || undefined}
+      >
+        <aside
+          className="right-side"
+          style={{ width: rightWidth }}
+          aria-label="右侧栏"
+        >
+          <div
+            className="resize-grip"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="调整右侧栏宽度"
+            aria-valuemin={320}
+            aria-valuemax={760}
+            aria-valuenow={rightWidth}
+            tabIndex={0}
+            title="拖动调整宽度，双击恢复默认"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              e.preventDefault()
+              e.currentTarget.setPointerCapture(e.pointerId)
+              setResizing(true)
+            }}
+            onLostPointerCapture={() => setResizing(false)}
+            onDoubleClick={() => setRightWidth(420)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') {
                 e.preventDefault()
-                e.currentTarget.setPointerCapture(e.pointerId)
-                setResizing(true)
-              }}
-              onLostPointerCapture={() => setResizing(false)}
-              onDoubleClick={() => setRightWidth(420)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowLeft') {
-                  e.preventDefault()
-                  nudgeWidth(16)
-                } else if (e.key === 'ArrowRight') {
-                  e.preventDefault()
-                  nudgeWidth(-16)
-                } else if (e.key === 'Home') {
-                  e.preventDefault()
-                  setRightWidth(320)
-                } else if (e.key === 'End') {
-                  e.preventDefault()
-                  setRightWidth(widthLimit())
-                }
-              }}
-            >
-              <GripVertical />
+                nudgeWidth(16)
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault()
+                nudgeWidth(-16)
+              } else if (e.key === 'Home') {
+                e.preventDefault()
+                setRightWidth(320)
+              } else if (e.key === 'End') {
+                e.preventDefault()
+                setRightWidth(widthLimit())
+              }
+            }}
+          >
+            <GripVertical />
+          </div>
+          <div className="side-head">
+            <div className="side-title">
+              {reference ? <FileCode2 /> : <SectionIcon />}
+              <b>{reference ? '引用详情' : shownPanel || '开始'}</b>
             </div>
-            <div className="side-head">
-              <div className="side-title">
-                {reference ? <FileCode2 /> : <SectionIcon />}
-                <b>{reference ? '引用详情' : shownPanel || '概览'}</b>
-              </div>
-              <div className="side-head-actions">
-                <button
-                  aria-label="收起侧栏"
-                  title="收起侧栏"
-                  onClick={collapseRight}
-                >
-                  <PanelRightClose />
-                </button>
-              </div>
+            <div className="side-head-actions">
+              <button
+                aria-label="收起侧栏"
+                title="收起侧栏"
+                onClick={collapseRight}
+              >
+                <PanelRightClose />
+              </button>
             </div>
-            <div className="side-content">
-              {reference ? (
-                <div className="details side-details">
-                  <small>{reference.locator}</small>
-                  <h3>{reference.title}</h3>
-                  <pre>{reference.text}</pre>
-                  {reference.mountId && (
-                    <button
-                      onClick={() => {
-                        setCompare(reference)
-                        setExplorer('文件')
-                      }}
-                    >
-                      对比当前源码
-                    </button>
-                  )}
-                  <small>片段 SHA-256</small>
-                  <code>{reference.sha}</code>
+          </div>
+          <div className="side-content">
+            {reference ? (
+              <div className="details side-details">
+                <small>{reference.locator}</small>
+                <h3>{reference.title}</h3>
+                <pre>{reference.text}</pre>
+                {reference.mountId && (
                   <button
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(reference.text)
-                      setCopied(true)
+                    onClick={() => {
+                      setCompare(reference)
+                      setExplorer('文件')
                     }}
                   >
-                    {copied ? <Check /> : <Copy />}
-                    {copied ? '已复制' : '复制片段'}
+                    对比当前源码
                   </button>
-                </div>
-              ) : shownPanel ? (
-                <Workbench
-                  key={`${pid}:${sid}:${kind}`}
-                  pid={pid}
-                  sid={sid}
-                  mode={kind}
-                  seed={answerSeed || draft}
-                  fromAnswer={!!answerSeed}
-                  initial={shownPanel}
-                  onSection={setPanel}
-                  seedVersion={answerSeedVersion}
-                  request={request}
-                  plan={plan}
-                  update={setPlan}
-                  createBuild={async () => {
-                    const s = await request(
-                      'sessions',
-                      { projectId: pid, mode: 'build' },
-                      false,
-                    )
-                    setStore(snapshot.parse(await request('bootstrap')))
-                    select(s.id, pid, 'build')
+                )}
+                <small>片段 SHA-256</small>
+                <code>{reference.sha}</code>
+                <button
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(reference.text)
+                    setCopied(true)
                   }}
-                />
-              ) : (
-                <div className="details side-details">
-                  <h3>{options?.name}</h3>
-                  <p>当前模式　{kind}</p>
-                  {store.mock ? (
-                    <p>模拟资料　{prompts.length} 份</p>
-                  ) : (
-                    <>
-                      <p>
-                        模型　
-                        {store.provider
-                          ? store.provider + ' · ' + store.model
-                          : store.model}
-                        {store.modelReady === false ? '（未配置）' : ''}
-                      </p>
-                      <p>
-                        上下文　
-                        {last?.ref?.title ?? (attached ? preview?.title : '无')}
-                      </p>
-                      <p>手动压缩暂不可用</p>
-                      <button
-                        className="browse"
-                        onClick={() => showSection('作业')}
-                      >
-                        <Terminal />
-                        查看本机运行与日志
-                      </button>
-                      <p>v1.0.1 试用版 · HW-02 待验收</p>
-                    </>
-                  )}
-                  <p>硬件访问　已禁用</p>
-                </div>
-              )}
-            </div>
-          </aside>
-        )}
+                >
+                  {copied ? <Check /> : <Copy />}
+                  {copied ? '已复制' : '复制片段'}
+                </button>
+              </div>
+            ) : shownPanel ? (
+              <Workbench
+                key={`${pid}:${sid}:${kind}`}
+                pid={pid}
+                sid={sid}
+                mode={kind}
+                seed={answerSeed || draft}
+                fromAnswer={!!answerSeed}
+                initial={shownPanel}
+                onSection={setPanel}
+                seedVersion={answerSeedVersion}
+                active={right}
+                request={request}
+                plan={plan}
+                update={setPlan}
+                createBuild={async () => {
+                  const s = await request(
+                    'sessions',
+                    { projectId: pid, mode: 'build' },
+                    false,
+                  )
+                  setStore(snapshot.parse(await request('bootstrap')))
+                  select(s.id, pid, 'build')
+                }}
+              />
+            ) : (
+              <StartPage mock={store.mock} onSelect={showSection} />
+            )}
+          </div>
+        </aside>
         <div className="side-rail" role="toolbar" aria-label="工作台分区">
           <button
-            aria-label="打开概览"
-            title="概览"
+            aria-label="打开开始页面"
+            title="开始"
             aria-pressed={right && !reference && shownPanel === ''}
             className={right && !reference && shownPanel === '' ? 'active' : ''}
             onClick={() => {
@@ -1037,7 +1068,7 @@ function App() {
               else showSection('')
             }}
           >
-            <Layers />
+            <Compass />
           </button>
           {!store.mock &&
             workbenchSections.map(([sectionName, Icon]) => {
@@ -1068,7 +1099,9 @@ function App() {
           onChanged={() =>
             void refreshStore().catch((e) => setError((e as Error).message))
           }
-          version="1.0.1"
+          theme={theme}
+          onThemeChange={setTheme}
+          version="1.0.2"
         />
       )}
     </div>

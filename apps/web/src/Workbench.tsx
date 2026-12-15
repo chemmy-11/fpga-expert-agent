@@ -21,6 +21,7 @@ type Props = {
   initial: string
   onSection: (section: string) => void
   seedVersion?: number
+  active?: boolean
   request: (p: string, b?: unknown, mock?: boolean) => Promise<any>
   plan: ContextPlan
   update: (p: ContextPlan) => void
@@ -68,6 +69,7 @@ export function Workbench({
   initial,
   onSection,
   seedVersion = 0,
+  active: live = true,
   request,
   plan,
   update,
@@ -141,6 +143,7 @@ export function Workbench({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedVersion])
   useEffect(() => {
+    if (!live) return
     let valid = true
     async function load() {
       if (section === '任务') {
@@ -188,11 +191,11 @@ export function Workbench({
       valid = false
       clearInterval(timer)
     }
-  }, [section, pid, sid])
+  }, [section, pid, sid, live])
   const selected = tasks.find((t) => t.id === active) ?? tasks[0]
   const job = jobs.find((t) => t.id === active) ?? jobs[0]
   useEffect(() => {
-    if (section !== '作业' || !job) return
+    if (!live || section !== '作业' || !job) return
     let valid = true
     const refresh = () =>
       request(
@@ -215,7 +218,7 @@ export function Workbench({
       valid = false
       clearInterval(timer)
     }
-  }, [section, job?.id, log?.selected])
+  }, [section, job?.id, log?.selected, live])
   const taskList = async () => setTasks(await request('tasks/' + pid))
   const kbList = async () => setItems(await request('knowledge/' + pid))
   const editList = async () => history(await request('changes/' + sid))

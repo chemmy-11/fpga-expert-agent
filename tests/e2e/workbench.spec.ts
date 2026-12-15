@@ -106,7 +106,7 @@ for (const [width, height] of [
     }
     const closeSidebar = async () => {
       await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-      await expect(page.locator('aside.right-side')).toHaveCount(0)
+      await expect(page.locator('aside.right-side')).toBeHidden()
     }
     try {
       await page.setViewportSize({ width, height })
@@ -136,7 +136,7 @@ for (const [width, height] of [
       await click('新建 Build 会话')
       // On narrow screens creating a session intentionally hides the overlay.
       if (width < 1280)
-        await expect(page.locator('aside.right-side')).toHaveCount(0)
+        await expect(page.locator('aside.right-side')).toBeHidden()
       await openSection('编辑')
       await click('top.v')
       await page.getByLabel('编辑源文件').fill('// changed\n' + before)
@@ -198,7 +198,7 @@ for (const [width, height] of [
       ).toBe(true)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      await expect(page.locator('aside.right-side')).toHaveCount(0)
+      await expect(page.locator('aside.right-side')).toBeHidden()
     } catch (e) {
       console.log((await page.locator('body').innerText()).slice(-550))
       throw e

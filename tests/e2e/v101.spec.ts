@@ -89,6 +89,7 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
     await page.getByRole('button', { name: '展开工作台', exact: true }).click()
     const sidebar = page.locator('aside.right-side')
     await sidebar.waitFor()
+    await page.waitForTimeout(350)
     const startWidth = (await sidebar.boundingBox())!.width
     expect(startWidth).toBeGreaterThanOrEqual(320)
     const grip = page.getByRole('separator', { name: '调整右侧栏宽度' })
@@ -105,23 +106,30 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
       .toBeGreaterThan(startWidth + 40)
     const resizedWidth = (await sidebar.boundingBox())!.width
     await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '任务',
+      '开始',
     )
+    await expect(
+      page.locator('aside.right-side .start-item[aria-label="任务"]'),
+    ).toBeVisible()
     await page.screenshot({ path: info.outputPath('workbench-dock.png') })
 
     await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-    await expect(sidebar).toHaveCount(0)
+    await expect(sidebar).toBeHidden()
     await page.getByRole('button', { name: '展开工作台', exact: true }).click()
     await sidebar.waitFor()
     expect(
       Math.abs((await sidebar.boundingBox())!.width - resizedWidth),
     ).toBeLessThanOrEqual(2)
     await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
-    await expect(sidebar).toHaveCount(0)
+    await expect(sidebar).toBeHidden()
 
     // Settings: add a local OpenAI-compatible provider, save and see it active.
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByRole('dialog').waitFor()
+    const settingsNav = page.getByRole('navigation', { name: '设置分类' })
+    await settingsNav
+      .getByRole('button', { name: '模型供应商', exact: true })
+      .click()
     await expect(
       page.getByText('OpenCode Go', { exact: true }).first(),
     ).toBeVisible()
@@ -155,7 +163,9 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
     )
     expect(JSON.parse(providerBody).model).toBe('custom-model')
     await expect(page.locator('.bar span')).toContainText('测试本地')
-    await page.screenshot({ path: info.outputPath('custom-provider-chat.png') })
+    await page.screenshot({
+      path: info.outputPath('custom-provider-chat.png'),
+    })
 
     // A new answer action replaces a dirty task draft even while the dock stays open.
     const taskDraft = page.locator('.assistant').getByRole('button', {
@@ -177,6 +187,10 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
     await expect(page.locator('.bar span')).toContainText('测试本地')
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByRole('dialog').waitFor()
+    await page
+      .getByRole('navigation', { name: '设置分类' })
+      .getByRole('button', { name: '模型供应商', exact: true })
+      .click()
     await expect(
       page.locator('li.settings-provider[aria-current="true"]'),
     ).toContainText('测试本地')
