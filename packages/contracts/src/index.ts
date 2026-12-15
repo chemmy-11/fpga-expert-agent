@@ -42,7 +42,8 @@ export const mount = z.strictObject({
   root: z.string().min(1).max(512),
   xpr: z.string().min(1).max(512),
   encoding: z.enum(['utf-8', 'gbk']).default('utf-8'),
-  editable:z.boolean().optional(),localOnly: z.boolean().default(true),
+  editable: z.boolean().optional(),
+  localOnly: z.boolean().default(true),
 })
 export const dependency = z.strictObject({
   root: z.string().min(1).max(512),
@@ -60,7 +61,8 @@ export const selection = locationRef.extend({
   exclude: z.boolean().default(false),
 })
 export const contextPlan = z.strictObject({
-  knowledge:z.array(id).max(8).optional(),items: z.array(selection).max(32),
+  knowledge: z.array(id).max(8).optional(),
+  items: z.array(selection).max(32),
   budget: z.number().int().min(128).max(16000).default(6000),
   intent: z.enum(['auto', 'xdc', 'rtl', 'sim']).default('auto'),
   summary: z.boolean().optional(),
@@ -84,7 +86,8 @@ export const citation = z.object({
   locator: z.string(),
   text: z.string(),
   sha: z.string(),
-  sourceId:id.optional(),fileSha: z.string().optional(),
+  sourceId: id.optional(),
+  fileSha: z.string().optional(),
   mountId: id.optional(),
   rel: z.string().optional(),
   start: z.number().optional(),
@@ -134,16 +137,80 @@ export const events = z.enum([
   'turn.finished',
   'approval.changed',
 ])
-export const recipe=z.enum(['diag','arb3','dcp','board'])
-export const draft=z.strictObject({projectId:id,title:z.string().trim().min(1).max(120),goal:z.string().trim().min(1).max(2000),recipe})
-export const editInput=z.strictObject({projectId:id,sessionId:id,file:locationRef,expected:z.string().regex(/^[a-f0-9]{64}$/),text:z.string().max(500000).optional(),undoOf:id.optional()})
-export const upload=z.strictObject({projectId:id,scope:z.enum(['personal','project']),name:z.string().max(150).regex(/^[^\\/:*?"<>|\x00-\x1f]+\.(pdf|md|txt)$/i),content:z.string().min(1).max(16000000),localOnly:z.boolean().default(true)})
-export const amdQuery=z.strictObject({term:z.enum(['report_timing_summary','report_cdc','report_drc','create_clock','set_input_delay','UG903','UG906','UG949','report_clocks','check_timing']),mode:z.enum(['local','online','hybrid']),onlineAllowed:z.boolean()})
-export const review=z.strictObject({run:id,eval:id,review:id,version:z.number().int().positive(),note:z.string().trim().min(1).max(500)})
-export const confirm=z.strictObject({digest:id,allow:z.boolean()})
+export const recipe = z.enum(['diag', 'arb3', 'dcp', 'board'])
+export const draft = z.strictObject({
+  projectId: id,
+  title: z.string().trim().min(1).max(120),
+  goal: z.string().trim().min(1).max(2000),
+  recipe,
+})
+export const editInput = z.strictObject({
+  projectId: id,
+  sessionId: id,
+  file: locationRef,
+  expected: z.string().regex(/^[a-f0-9]{64}$/),
+  text: z.string().max(500000).optional(),
+  undoOf: id.optional(),
+})
+export const upload = z.strictObject({
+  projectId: id,
+  scope: z.enum(['personal', 'project']),
+  name: z
+    .string()
+    .max(150)
+    .regex(/^[^\\/:*?"<>|\x00-\x1f]+\.(pdf|md|txt)$/i),
+  content: z.string().min(1).max(16000000),
+  localOnly: z.boolean().default(true),
+})
+export const amdQuery = z.strictObject({
+  term: z.enum([
+    'report_timing_summary',
+    'report_cdc',
+    'report_drc',
+    'create_clock',
+    'set_input_delay',
+    'UG903',
+    'UG906',
+    'UG949',
+    'report_clocks',
+    'check_timing',
+  ]),
+  mode: z.enum(['local', 'online', 'hybrid']),
+  onlineAllowed: z.boolean(),
+})
+export const review = z.strictObject({
+  run: id,
+  eval: id,
+  review: id,
+  version: z.number().int().positive(),
+  note: z.string().trim().min(1).max(500),
+})
+export const confirm = z.strictObject({ digest: id, allow: z.boolean() })
+export const editRead = editInput.pick({
+  projectId: true,
+  sessionId: true,
+  file: true,
+})
+export const manualReview = review.extend({ key: id, pass: z.boolean() })
+export const skillSwitch = z.strictObject({
+  expected: id,
+  next: id,
+  rollback: z.boolean(),
+})
 export const schemas = Object.fromEntries(
   Object.entries({
-    draft,editInput,upload,amdQuery,review,confirm,empty:z.strictObject({}),digest:z.strictObject({digest:id}),projectRef:z.strictObject({projectId:id}),
+    editRead,
+    manualReview,
+    skillSwitch,
+    draft,
+    editInput,
+    upload,
+    amdQuery,
+    review,
+    confirm,
+    empty: z.strictObject({}),
+    digest: z.strictObject({ digest: id }),
+    projectRef: z.strictObject({ projectId: id }),
     previewRequest,
     discover: z.strictObject({ root: mount.shape.root }),
     source: locationRef.extend({

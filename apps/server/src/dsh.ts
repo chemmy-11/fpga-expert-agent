@@ -1,3 +1,4 @@
+import { issue } from './access.ts'
 import { app } from './app.ts'
 import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -5,9 +6,10 @@ import Database from 'better-sqlite3'
 import { verify } from '../../../packages/runtime/src/index.ts'
 
 verify()
-let key = process.env.OPENCODE_GO_API_KEY
+const offline = process.argv.includes('--offline')
+let key = offline ? '' : process.env.OPENCODE_GO_API_KEY
 delete process.env.OPENCODE_GO_API_KEY
-if (!key && process.stdin.isTTY) {
+if (!offline && !key && process.stdin.isTTY) {
   process.stdin.setRawMode(true)
   process.stdout.write('OpenCode Go API key (hidden): ')
   key = await new Promise<string>((resolve) => {
@@ -30,24 +32,32 @@ if (!key && process.stdin.isTTY) {
   process.stdin.pause()
   console.log()
 }
-if (!key) throw Error('OPENCODE_GO_API_KEY required')
+if (!key && !offline) throw Error('OPENCODE_GO_API_KEY required')
 const dir = resolve(process.env.FPE_DATA ?? 'D:/fpe-data')
 mkdirSync(join(dir, 'app'), { recursive: true })
 const lock = new Database(join(dir, 'app/lock.sqlite'), { timeout: 0 })
 lock.exec('BEGIN EXCLUSIVE')
 const route = {
-  key,
+  key: key ?? '',
   model: 'deepseek-v4.1-flash',
   endpoint: 'https://opencode.ai/inference/go/openai/v1',
 }
-const api = app(join(dir, 'app/workbench.sqlite'), { dir, route })
+const port = Number(process.env.FPE_PORT ?? 4181)
+if (!Number.isInteger(port) || port < 1024 || port > 65535)
+  throw Error('invalid port')
+const api = app(join(dir, 'app/workbench.sqlite'), {
+  dir,
+  route,
+  port,
+  offline,
+})
 api.addHook('onClose', async () => {
   lock.close()
 })
 const url = await api.listen({
   host: '127.0.0.1',
-  port: Number(process.env.FPE_PORT ?? 4181),
+  port,
 })
-console.log('FPGA Expert Agent · DSH · ' + url)
+console.log('FPGA Expert Agent · DSH · ' + url + '/#launch=' + issue(dir))
 process.once('SIGINT', () => void api.close())
 process.once('SIGTERM', () => void api.close())

@@ -1,3 +1,4 @@
+import { redact } from '../../../packages/runner/src/verify.ts'
 import { randomUUID } from 'node:crypto'
 import { basename } from 'node:path'
 import { hash } from './mock.ts'
@@ -13,8 +14,11 @@ export function assemble(
   text: string,
   plan: ContextPlan,
   historyBytes: number,
-  summary?: Citation,knowledge:Citation[]=[],
+  summary?: Citation,
+  knowledge: Citation[] = [],
 ) {
+  if (redact(text) !== text)
+    throw new WorkspaceError('问题疑似包含凭据，请移除后再发送')
   const cat =
     plan.items.some((i) => !i.exclude) || (summary && plan.summary !== false)
       ? ws.catalog(pid)
@@ -39,6 +43,8 @@ export function assemble(
   let estimate = 0
   const seen = new Set<string>()
   const add = (ref: Citation) => {
+    if (redact(ref.text) !== ref.text || redact(ref.locator) !== ref.locator)
+      throw new WorkspaceError('引用疑似包含凭据，已阻止发送')
     const key = ref.sha + ref.locator
     if (seen.has(key)) {
       omitted.push({ id: ref.locator, reason: '重复' })
@@ -59,7 +65,7 @@ export function assemble(
     if (cat?.localOnly) throw new WorkspaceError('该工程仅限本地')
     add({ ...summary, pinned: true })
   }
-  for(const ref of knowledge)add({...ref,pinned:true})
+  for (const ref of knowledge) add({ ...ref, pinned: true })
   const key = (item: ContextPlan['items'][number]) =>
     item.mountId + '/' + item.rel + ':' + item.start + '-' + item.end
   const score = (item: ContextPlan['items'][number]) =>

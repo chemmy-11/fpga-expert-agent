@@ -7,3 +7,5 @@ test-results/
 playwright-report/
 *.log
 .env*
+skills/candidate.json
+release/

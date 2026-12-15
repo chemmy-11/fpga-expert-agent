@@ -20,7 +20,7 @@ const objectId = (name: string) => ({
 })
 function post(body: string, status: number) {
   return {
-    parameters: ['Idempotency-Key', 'X-FPE'].map((name) => ({
+    parameters: ['Idempotency-Key', 'X-FPE', 'X-FPE-CSRF'].map((name) => ({
       in: 'header',
       name,
       required: true,
@@ -46,16 +46,128 @@ function post(body: string, status: number) {
 }
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'FPGA Expert Agent', version: '1.0.0-preview.1' },
+  info: { title: 'FPGA Expert Agent', version: '1.0.0' },
   servers: [{ url: '/api/v1' }],
-  components: { schemas },
+  components: {
+    schemas,
+    securitySchemes: {
+      localSession: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'fpe_4181',
+        description: '随端口变化的本机会话',
+      },
+    },
+  },
+  security: [{ localSession: [] }],
   paths: {
- ...Object.fromEntries(Object.entries({
- '/tasks/{id}':'任务与历史轮次','/tasks/{id}/plan':'审批摘要','/runner':'执行队列','/runner/{id}/log':'作业日志','/runner/{id}/evidence':'收据核验','/artifacts/{id}':'文本证据','/changes/{id}':'差异记录','/knowledge/{id}':'资料与检索','/skills':'技能版本'
- }).map(([path,description])=>[path,{parameters:[...(path.includes('{id}')?[objectId('id')]:[]),...(['log','knowledge'].some(s=>path.includes(s))?[{in:'query',name:path.endsWith('log')?'name':'q',schema:{type:'string'}}]:[])],get:{responses:{200:response(description)}}}])),
- ...Object.fromEntries(Object.entries({
- '/tasks':'draft','/tasks/{id}/revise':'draft','/tasks/{id}/start':'digest','/tasks/{id}/accept':'review','/runs/{id}/export':'empty','/runner/{id}/cancel':'empty','/changes/propose':'editInput','/changes/{id}/apply':'confirm','/knowledge/upload':'upload','/knowledge/{id}/remove':'projectRef','/knowledge/{id}/rebuild':'projectRef','/docs/search':'amdQuery'
- }).map(([path,body])=>[path,{parameters:[...(path.includes('{id}')?[objectId('id')]:[]),{in:'header',name:'X-FPE-Action',required:true,schema:{type:'string',const:'user'}}],post:{...post(body,200),responses:{...post(body,200).responses,200:response('本机操作结果')}}}])),
+    '/access': {
+      get: {
+        responses: {
+          200: response('获取 CSRF 响应头'),
+          401: response('授权过期'),
+        },
+      },
+      post: {
+        security: [],
+        parameters: [
+          {
+            name: 'X-FPE',
+            in: 'header',
+            required: true,
+            schema: { const: 'local' },
+          },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['code'],
+                properties: {
+                  code: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: response('一次性本机授权'),
+          401: response('启动码已使用或过期'),
+        },
+      },
+    },
+    ...Object.fromEntries(
+      Object.entries({
+        '/tasks/{id}': '任务与历史轮次',
+        '/tasks/{id}/plan': '审批摘要',
+        '/runner': '执行队列',
+        '/runner/{id}/log': '作业日志',
+        '/runner/{id}/evidence': '收据核验',
+        '/artifacts/{id}': '文本证据',
+        '/changes/{id}': '差异记录',
+        '/knowledge/{id}': '资料与检索',
+        '/skills': '技能版本',
+      }).map(([path, description]) => [
+        path,
+        {
+          parameters: [
+            ...(path.includes('{id}') ? [objectId('id')] : []),
+            ...(['log', 'knowledge'].some((s) => path.includes(s))
+              ? [
+                  {
+                    in: 'query',
+                    name: path.endsWith('log') ? 'name' : 'q',
+                    schema: { type: 'string' },
+                  },
+                ]
+              : []),
+          ],
+          get: { responses: { 200: response(description) } },
+        },
+      ]),
+    ),
+    ...Object.fromEntries(
+      Object.entries({
+        '/tasks/{id}/manual': 'manualReview',
+        '/skills/switch': 'skillSwitch',
+        '/tasks': 'draft',
+        '/tasks/{id}/revise': 'draft',
+        '/tasks/{id}/start': 'digest',
+        '/tasks/{id}/accept': 'review',
+        '/runs/{id}/export': 'empty',
+        '/runner/{id}/export': 'digest',
+        '/runner/{id}/cancel': 'empty',
+        '/changes/read': 'editRead',
+        '/changes/propose': 'editInput',
+        '/changes/{id}/apply': 'confirm',
+        '/knowledge/upload': 'upload',
+        '/knowledge/{id}/remove': 'projectRef',
+        '/knowledge/{id}/rebuild': 'projectRef',
+        '/docs/search': 'amdQuery',
+      }).map(([path, body]) => [
+        path,
+        {
+          parameters: [
+            ...(path.includes('{id}') ? [objectId('id')] : []),
+            {
+              in: 'header',
+              name: 'X-FPE-Action',
+              required: true,
+              schema: { type: 'string', const: 'user' },
+            },
+          ],
+          post: {
+            ...post(body, 200),
+            responses: {
+              ...post(body, 200).responses,
+              200: response('本机操作结果'),
+            },
+          },
+        },
+      ]),
+    ),
     '/health': { get: { responses: { 200: response('本机状态') } } },
     '/bootstrap': {
       get: { responses: { 200: response('工作区快照', ref('snapshot')) } },

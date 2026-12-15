@@ -1,4 +1,4 @@
-param([int]$Port = 4181)
+param([int]$Port = 4181,[switch]$Offline)
 $ErrorActionPreference = 'Stop'
 $oldPath = $env:Path
 $oldPort = $env:FPE_PORT
@@ -18,7 +18,8 @@ try {
   $env:FPE_PORT = "$Port"
   npm.cmd run build
   if ($LASTEXITCODE) { throw 'Build failed' }
-  node --import tsx apps/server/src/dsh.ts
+  if ($Offline) { node --import tsx apps/server/src/dsh.ts --offline }
+  else { node --import tsx apps/server/src/dsh.ts }
 } finally {
   Pop-Location
   $env:Path = $oldPath

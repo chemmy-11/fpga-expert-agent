@@ -1,4 +1,5 @@
-import {operations} from './operations.ts'
+import { access } from './access.ts'
+import { operations } from './operations.ts'
 import Fastify from 'fastify'
 import { openapi } from '../../../packages/contracts/src/openapi.ts'
 import staticPlugin from '@fastify/static'
@@ -51,6 +52,9 @@ export function app(path: string, options?: Options) {
         .send({ error: { code: 'LOCAL_ONLY', message: '仅限本地工作台' } })
     rep.header('X-Content-Type-Options', 'nosniff')
   })
+  if (options?.port !== undefined) access(server, options.dir, options.port)
+  else if (options && new URL(options.route.endpoint).hostname !== '127.0.0.1')
+    throw Error('non-local provider requires browser authentication')
   server.setErrorHandler((e: any, req, rep) => {
     if (e instanceof WorkspaceError)
       return rep
@@ -161,7 +165,7 @@ export function app(path: string, options?: Options) {
     data: {
       ...info(db),
       mock: !live,
-      model: options?.route.model,
+      model: options?.offline ? 'offline' : options?.route.model,
       hardware: false,
     },
   }))
@@ -171,7 +175,7 @@ export function app(path: string, options?: Options) {
     data: db.transaction(() =>
       snapshot.parse({
         mock: !live,
-        model: options?.route.model,
+        model: options?.offline ? 'offline' : options?.route.model,
         requests: live?.requests(),
         cursor: cursor(),
         projects: db
@@ -267,7 +271,7 @@ export function app(path: string, options?: Options) {
     return { data: JSON.parse(String(row)) }
   })
   if (live) {
-    operations(server,db,live,options!.dir)
+    operations(server, db, live, options!.dir)
     const ws = live.ws
     const pid = (r: any) => id.parse(r.params.pid)
     const safe = <T>(read: () => T) => {

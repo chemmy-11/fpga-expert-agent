@@ -165,7 +165,8 @@ export function Explorer({
                       name:
                         data.get('name') ||
                         String(data.get('xpr')).split('/').at(-1),
-                      editable:data.has('editable'),xpr: data.get('xpr'),
+                      editable: data.has('editable'),
+                      xpr: data.get('xpr'),
                       encoding: data.get('encoding'),
                       localOnly,
                     },
@@ -194,7 +195,11 @@ export function Explorer({
                     ))}
                   </select>
                   <input name="name" placeholder="工程名称（可选）" />
-                  <label><input type="checkbox" name="editable"/> 允许逐次审批后编辑主目录</label><select name="encoding">
+                  <label>
+                    <input type="checkbox" name="editable" />{' '}
+                    允许逐次审批后编辑主目录
+                  </label>
+                  <select name="encoding">
                     <option value="utf-8">UTF-8</option>
                     <option value="gbk">GBK</option>
                   </select>

@@ -8,7 +8,6 @@ import {
   resolve,
   isAbsolute,
   parse,
-  
   sep,
 } from 'node:path'
 import {
@@ -50,7 +49,12 @@ const forbidden =
 const allowed =
   /\.(?:xpr|xdc|v|vh|sv|svh|vhd|vhdl|xci|bd|tcl|coe|mem|mif|sdc|rpt)$/i
 type Root = { id: string; root: string; identity: string; localOnly: boolean }
-type Config = { editable?:boolean,xpr: string; encoding: 'utf-8' | 'gbk'; dependencies: string[] }
+type Config = {
+  editable?: boolean
+  xpr: string
+  encoding: 'utf-8' | 'gbk'
+  dependencies: string[]
+}
 const identity = (s: { dev: bigint; ino: bigint }) => s.dev + ':' + s.ino
 function safePath(path: string) {
   const p = resolve(path)
@@ -214,7 +218,8 @@ export function workspace(
     const cfg = JSON.stringify({
       xpr,
       dependencies: [],
-      encoding: data.encoding,editable:data.editable===true,
+      encoding: data.encoding,
+      editable: data.editable === true,
     })
     const projectId = preset ?? randomUUID()
     if (preset)
@@ -357,11 +362,11 @@ export function workspace(
       .filter((e) => /\.xdc$/i.test(e.rel) && e.state === '可读')
       .map((entry) => {
         try {
-          const { text,sha:fileSha } = read(entry)
+          const { text, sha: fileSha } = read(entry)
           scanned += text.length
           if (scanned > 8000000)
             return { ...entry, commands: [], issues: ['超出静态解析大小上限'] }
-          return { ...entry,fileSha, ...parseXdc(text) }
+          return { ...entry, fileSha, ...parseXdc(text) }
         } catch {
           return { ...entry, commands: [], issues: ['无法解码文件'] }
         }
@@ -419,16 +424,24 @@ export function workspace(
     visit(root, 0)
     return files
   }
-  function writable(pid:string,ref:z.infer<typeof locationRef>){
-    const {main,cfg}=config(pid)
-    if(!cfg.editable)deny('请在挂载时明确允许 Build 编辑')
-    const source=catalog(pid).read(ref)
-    if(ref.mountId!==main.id||!/^.*\.(?:v|sv|vh|svh|vhd|vhdl|xdc)$/i.test(ref.rel)) deny('仅限主根 RTL/XDC')
-    const path=check(main,ref.rel).path
-    const nested=db.prepare("SELECT root FROM mounts WHERE id<>?").pluck().all(main.id) as string[]
-    if(nested.some(m=>inside(m,path)&&inside(main.root,m)))deny('依赖挂载只读')
-    return {path,encoding:cfg.encoding,source}
+  function writable(pid: string, ref: z.infer<typeof locationRef>) {
+    const { main, cfg } = config(pid)
+    if (!cfg.editable) deny('请在挂载时明确允许 Build 编辑')
+    const source = catalog(pid).read(ref)
+    if (
+      ref.mountId !== main.id ||
+      !/^.*\.(?:v|sv|vh|svh|vhd|vhdl|xdc)$/i.test(ref.rel)
+    )
+      deny('仅限主根 RTL/XDC')
+    const path = check(main, ref.rel).path
+    const nested = db
+      .prepare('SELECT root FROM mounts WHERE id<>?')
+      .pluck()
+      .all(main.id) as string[]
+    if (nested.some((m) => inside(m, path) && inside(main.root, m)))
+      deny('依赖挂载只读')
+    return { path, encoding: cfg.encoding, source }
   }
-  return { catalog, describe, search, create, attach, discover,writable }
+  return { catalog, describe, search, create, attach, discover, writable }
 }
 export type Workspace = ReturnType<typeof workspace>

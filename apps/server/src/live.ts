@@ -10,11 +10,14 @@ import {
   type Citation,
 } from '../../../packages/contracts/src/index.ts'
 import { hash, now, create, seed } from './mock.ts'
-import {knowledge} from './kb.ts'
+import { redact } from '../../../packages/runner/src/verify.ts'
+import { knowledge } from './kb.ts'
 import { workspace, WorkspaceError } from './workspace.ts'
 import { assemble, prompt, verifyRefs } from './manifest.ts'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 export type Options = {
+  port?: number
+  offline?: boolean
   dir: string
   route: Route
   models?: string[]
@@ -32,8 +35,12 @@ export function liveService(
   verify()
   seed(db)
   const ws = workspace(db, opt)
-  const kb=knowledge(db,opt.dir)
-  const kbRefs=(pid:string,p:ContextPlan)=>(p.knowledge??[]).map(sourceId=>({...kb.cite(pid,sourceId),sourceId}))
+  const kb = knowledge(db, opt.dir)
+  const kbRefs = (pid: string, p: ContextPlan) =>
+    (p.knowledge ?? []).map((sourceId) => ({
+      ...kb.cite(pid, sourceId),
+      sourceId,
+    }))
   const running = new Map<
     string,
     { controller: AbortController; job: Promise<void> }
@@ -126,6 +133,7 @@ export function liveService(
     selected?: string,
     context?: ContextPlan,
   ) {
+    if (opt.offline) throw new WorkspaceError('本机工程模式未启用模型', 403)
     const sid = s.id,
       old = segment(sid)
     if (
@@ -185,7 +193,8 @@ export function liveService(
       text,
       chosen,
       historySize(sid),
-      ref,kbRefs(s.projectId,chosen),
+      ref,
+      kbRefs(s.projectId, chosen),
     )
     const refs = manifest.selected
     if (epoch !== old.epoch) {
@@ -207,7 +216,7 @@ export function liveService(
       role: 'assistant',
       text: '',
       streaming: true,
-      ref: refs.find((r) => !r.mountId&&!r.sourceId),
+      ref: refs.find((r) => !r.mountId && !r.sourceId),
       refs,
       manifest: {
         budget: manifest.budget,
@@ -222,7 +231,7 @@ export function liveService(
       db.prepare('INSERT INTO citations VALUES(?,?,?,?,?,?)').run(
         ref.id,
         tid,
-        ref.sourceId?'knowledge':ref.mountId ? 'file' : 'xpr',
+        ref.sourceId ? 'knowledge' : ref.mountId ? 'file' : 'xpr',
         ref.sha,
         ref.locator,
         JSON.stringify(ref),
@@ -237,7 +246,10 @@ export function liveService(
         const flush = () => {
           timer = undefined
           if (!signal.aborted) {
-            update.run(JSON.stringify(assistant), tid)
+            update.run(
+              JSON.stringify({ ...assistant, text: redact(assistant.text) }),
+              tid,
+            )
             publish('turn.delta', sid)
           }
         }
@@ -314,13 +326,14 @@ export function liveService(
         })
           .then(
             (answer) => {
-              assistant.text = verifyRefs(answer, refs)
+              assistant.text = redact(verifyRefs(answer, refs))
               return 'finished'
             },
             (e) => {
-              assistant.text +=
+              assistant.text =
+                redact(assistant.text) +
                 '\n' +
-                (signal.aborted ? '已停止' : String(e.message)) +
+                (signal.aborted ? '已停止' : redact(String(e.message))) +
                 (switching
                   ? '，换模未完成，已保留原模型。'
                   : '，请新建会话继续。')
@@ -399,7 +412,8 @@ export function liveService(
       text,
       context,
       sid ? historySize(sid) : 0,
-      ref ? { ...ref, id: randomUUID() } : undefined,kbRefs(pid,context),
+      ref ? { ...ref, id: randomUUID() } : undefined,
+      kbRefs(pid, context),
     )
   }
   function plan(sid: string): ContextPlan {
@@ -411,11 +425,16 @@ export function liveService(
       .get(sid)
     const p = last ? JSON.parse(String(last)).plan : undefined
     return p
-      ? { ...p, knowledge:[], items: p.items.filter((i: any) => i.pinned || i.exclude) }
+      ? {
+          ...p,
+          knowledge: [],
+          items: p.items.filter((i: any) => i.pinned || i.exclude),
+        }
       : { items: [], budget: 6000, intent: 'auto' }
   }
   return {
-    ws,kb,
+    ws,
+    kb,
     plan,
     preview,
     begin,

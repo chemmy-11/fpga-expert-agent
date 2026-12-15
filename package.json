@@ -2,7 +2,7 @@
   "private": true,
   "type": "module",
   "name": "fpga-expert-agent",
-  "version": "1.0.0-preview.1",
+  "version": "1.0.0",
   "engines": {
     "node": "24.24.0"
   },
@@ -11,7 +11,10 @@
     "packages/*"
   ],
   "scripts": {
-    "runner":"node --import tsx packages/runner/src/worker.ts","skills:check":"node --import tsx scripts/skills.ts","dev:dsh": "npm run build && node --import tsx apps/server/src/dsh.ts",
+    "db:backup": "node --import tsx scripts/backup.ts",
+    "runner": "node --import tsx packages/runner/src/worker.ts",
+    "skills:check": "node --import tsx scripts/skills.ts",
+    "dev:dsh": "npm run build && node --import tsx apps/server/src/dsh.ts",
     "dev:mock": "npm run build && tsx apps/server/src/main.ts --mock",
     "dev": "npm run dev:mock",
     "build": "tsc --noEmit && vite build apps/web",

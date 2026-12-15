@@ -584,21 +584,112 @@ code {
     transition: none;
   }
 }
-.op-links{display:flex;gap:4px;margin:8px 0;border-block:1px solid #292c33;padding-block:6px}
-.op-links button{flex:1;justify-content:center;font-size:13px}
-.ops .reader>*{flex-shrink:0;overflow-wrap:anywhere}
-.ops .reader pre{min-height:180px;flex:1 0 180px}
-.ops .tree button.op-item{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-block:5px}
-.ops .tree .active,.ops .plan{background:#202c38;border-radius:10px}
-.ops .plan,.ops .piece{padding:14px 10px;margin-top:12px;border-top:1px solid #323740;overflow-wrap:anywhere}
-.ops .pill{font-size:11px;display:inline-block;color:#bac3d2;background:#323743;border-radius:12px;padding:3px 9px;white-space:nowrap}
-.ops .pass,.ops .done,.ops .succeeded{color:#93e8c6;background:#193932}
-.ops .failed,.ops .fail,.ops [role=alert]{color:#ffa296}
-.ops .running,.ops .review,.ops .pending_manual{color:#ffda94}
-.ops textarea{background:#101216;border:1px solid #383c45;display:block;resize:vertical;width:100%;min-height:130px;border-radius:8px;padding:12px;margin:8px 0}
-.ops textarea.editor{font:13px/1.7 Consolas,monospace;white-space:pre;flex:1}
-.ops a{color:var(--accent);display:flex;align-items:center}
-.ops .tabs input:not([type=checkbox]){flex:1;min-width:140px}
-.ops .tabs button{display:flex;align-items:center;gap:4px}
-.ops .reader p{white-space:pre-wrap}
-
+.op-links {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0;
+  border-block: 1px solid #292c33;
+  padding-block: 6px;
+}
+.op-links button {
+  flex: 1;
+  justify-content: center;
+  font-size: 13px;
+}
+.ops .reader > * {
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.ops .reader pre {
+  min-height: 180px;
+  flex: 1 0 180px;
+}
+.ops .tree button.op-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-block: 5px;
+}
+.ops .tree .active,
+.ops .plan {
+  background: #202c38;
+  border-radius: 10px;
+}
+.ops .plan,
+.ops .piece {
+  padding: 14px 10px;
+  margin-top: 12px;
+  border-top: 1px solid #323740;
+  overflow-wrap: anywhere;
+}
+.ops .pill {
+  font-size: 11px;
+  display: inline-block;
+  color: #bac3d2;
+  background: #323743;
+  border-radius: 12px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.ops .pass,
+.ops .done,
+.ops .succeeded {
+  color: #93e8c6;
+  background: #193932;
+}
+.ops .failed,
+.ops .fail,
+.ops [role='alert'] {
+  color: #ffa296;
+}
+.ops .running,
+.ops .review,
+.ops .pending_manual {
+  color: #ffda94;
+}
+.ops textarea {
+  background: #101216;
+  border: 1px solid #383c45;
+  display: block;
+  resize: vertical;
+  width: 100%;
+  min-height: 130px;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.ops textarea.editor {
+  font:
+    13px/1.7 Consolas,
+    monospace;
+  white-space: pre;
+  flex: 1;
+}
+.ops a {
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+}
+.ops .tabs input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 140px;
+}
+.ops .tabs button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ops .reader p {
+  white-space: pre-wrap;
+}
+.answer-actions {
+  display: flex;
+  gap: 8px;
+  margin: 7px 0;
+}
+.answer-actions button {
+  font-size: 12px;
+  color: var(--accent);
+  border: 1px solid #333942;
+}

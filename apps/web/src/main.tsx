@@ -31,11 +31,12 @@ import {
   type Citation,
 } from '../../../packages/contracts/src/index.ts'
 import './style.css'
-import {Workbench} from './Workbench.tsx'
+import { Workbench } from './Workbench.tsx'
 import { Explorer } from './Explorer.tsx'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 const emptyPlan: ContextPlan = { items: [], budget: 6000, intent: 'auto' }
 
+let csrf = ''
 async function request(path: string, body?: unknown, mock = true) {
   const r = await fetch(
     '/api/v1/' + path,
@@ -44,7 +45,9 @@ async function request(path: string, body?: unknown, mock = true) {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-FPE-Action':'user', 'X-FPE': mock ? 'mock' : 'local',
+            'X-FPE-CSRF': csrf,
+            'X-FPE-Action': 'user',
+            'X-FPE': mock ? 'mock' : 'local',
             'Idempotency-Key': crypto.randomUUID(),
           },
           body: JSON.stringify(body),
@@ -85,7 +88,8 @@ function App() {
   const [preview, setPreview] = useState<Omit<Citation, 'id'>>()
   const [estimate, setEstimate] = useState('')
   const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
-  const [panel,setPanel]=useState('')
+  const [answerSeed, setAnswerSeed] = useState('')
+  const [panel, setPanel] = useState('')
   const [explorer, setExplorer] = useState('')
   const [compare, setCompare] = useState<Citation>()
   const [attached, setAttached] = useState(false)
@@ -115,7 +119,12 @@ function App() {
   }, [pid, sid, store.mock])
   useEffect(() => {
     setEstimate('')
-    if (store.mock || (!plan.items.length&&!plan.knowledge?.length) || running) return
+    if (
+      store.mock ||
+      (!plan.items.length && !plan.knowledge?.length) ||
+      running
+    )
+      return
     let stale = false
     const timer = setTimeout(() => {
       request(
@@ -173,8 +182,11 @@ function App() {
       if (location.hash.slice(1) !== sid) select(location.hash.slice(1))
     }
     const onKey = (e: KeyboardEvent) => {
-      if(e.isComposing||document.querySelector('dialog[open]'))return
-      if(e.ctrlKey&&e.key.toLowerCase()==='k'&&!store.mock){e.preventDefault();setPanel('任务')}
+      if (e.isComposing || document.querySelector('dialog[open]')) return
+      if (e.ctrlKey && e.key.toLowerCase() === 'k' && !store.mock) {
+        e.preventDefault()
+        setPanel('任务')
+      }
       if (e.key === 'Escape') {
         setRight(false)
         if (innerWidth < 960) setLeft(false)
@@ -247,6 +259,10 @@ function App() {
     bottom.current?.scrollIntoView()
   }, [messages.length, last?.text])
   async function ask(text: string) {
+    if (store.model === 'offline') {
+      setPanel('任务')
+      return
+    }
     if (!text.trim() || busy || running || !online) return
     setBusy(true)
     setError('')
@@ -271,7 +287,8 @@ function App() {
       )
       setPlan((p) => ({
         ...p,
-        knowledge:[],items: p.items.filter((f) => f.pinned || f.exclude),
+        knowledge: [],
+        items: p.items.filter((f) => f.pinned || f.exclude),
       }))
       drafts.current.delete(draftKey)
       setDraft('')
@@ -287,7 +304,34 @@ function App() {
   }
   return (
     <div className="flex h-dvh">
-      {panel&&!store.mock&&<Workbench key={pid} pid={pid} name={options?.name??pid} sid={sid} mode={kind} seed={draft} initial={panel} close={()=>setPanel('')} request={request} plan={plan} update={setPlan} createBuild={async()=>{const s=await request('sessions',{projectId:pid,mode:'build'},false);setStore(snapshot.parse(await request('bootstrap')));select(s.id,pid,'build')}}/>}
+      {panel && !store.mock && (
+        <Workbench
+          key={pid}
+          pid={pid}
+          name={options?.name ?? pid}
+          sid={sid}
+          mode={kind}
+          seed={answerSeed || draft}
+          fromAnswer={!!answerSeed}
+          initial={panel}
+          close={() => {
+            setPanel('')
+            setAnswerSeed('')
+          }}
+          request={request}
+          plan={plan}
+          update={setPlan}
+          createBuild={async () => {
+            const s = await request(
+              'sessions',
+              { projectId: pid, mode: 'build' },
+              false,
+            )
+            setStore(snapshot.parse(await request('bootstrap')))
+            select(s.id, pid, 'build')
+          }}
+        />
+      )}
       {explorer && (
         <Explorer
           pid={pid}
@@ -326,7 +370,16 @@ function App() {
               挂载工程
             </button>
           )}
-          {!store.mock&&<div className="op-links">{['任务','作业','知识库'].map(k=><button key={k} onClick={()=>setPanel(k)}>{k}</button>)}</div>}<small>工作区 · EIF</small>
+          {!store.mock && (
+            <div className="op-links">
+              {['任务', '作业', '知识库'].map((k) => (
+                <button key={k} onClick={() => setPanel(k)}>
+                  {k}
+                </button>
+              ))}
+            </div>
+          )}
+          <small>工作区 · EIF</small>
           {store.projects.map((p) => (
             <div key={p.id}>
               <button
@@ -361,7 +414,11 @@ function App() {
           ))}
           <footer>
             <FlaskConical />
-            {store.mock ? '模拟环境' : 'DSH Runtime'}{' '}
+            {store.mock
+              ? '模拟环境'
+              : store.model === 'offline'
+                ? '本机工程'
+                : 'DSH Runtime'}{' '}
             <i className={online ? 'ok' : ''} />
             {online ? '已连接' : '连接中'}
           </footer>
@@ -374,7 +431,13 @@ function App() {
               <PanelLeft />
             </button>
           )}
-          <span>{options?.name}</span>{!store.mock&&<button className="browse" onClick={()=>setPanel('任务')}><Layers/>工作台</button>}
+          <span>{options?.name}</span>
+          {!store.mock && (
+            <button className="browse" onClick={() => setPanel('任务')}>
+              <Layers />
+              工作台
+            </button>
+          )}
           <ChevronRight />
           <b>{current?.title ?? '新会话'}</b>
           {!store.mock && (
@@ -459,7 +522,7 @@ function App() {
                     )}
                   </div>
                   {m.refs
-                    ?.filter((f) => f.mountId||f.sourceId)
+                    ?.filter((f) => f.mountId || f.sourceId)
                     .map((f) => (
                       <button
                         key={f.id}
@@ -471,10 +534,40 @@ function App() {
                         }}
                       >
                         <FileCode2 />
-                        {f.sourceId?f.locator:f.title+' · L'+f.start+'–'+f.end}
+                        {f.sourceId
+                          ? f.locator
+                          : f.title + ' · L' + f.start + '–' + f.end}
                         <ArrowUpRight />
                       </button>
                     ))}
+                  {!store.mock &&
+                    m.role === 'assistant' &&
+                    !m.streaming &&
+                    m.text && (
+                      <div className="answer-actions">
+                        <button
+                          onClick={() => {
+                            setAnswerSeed(m.text)
+                            setPanel('任务')
+                          }}
+                        >
+                          起草任务
+                        </button>
+                        {kind === 'build' &&
+                          /\x60{3}(?:verilog|systemverilog|vhdl|xdc|tcl|sv|v)?[ \t]*\r?\n/i.test(
+                            m.text,
+                          ) && (
+                            <button
+                              onClick={() => {
+                                setAnswerSeed(m.text)
+                                setPanel('编辑')
+                              }}
+                            >
+                              预览代码建议
+                            </button>
+                          )}
+                      </div>
+                    )}
                   {m.manifest &&
                     !!(m.manifest.estimate || m.manifest.omitted.length) && (
                       <details className="usage">
@@ -572,7 +665,10 @@ function App() {
             <div className="context">
               <button onClick={() => setExplorer('上下文')}>
                 <Plus />
-                上下文 · {plan.items.filter((f) => !f.exclude).length+(plan.knowledge?.length??0)} 个片段
+                上下文 ·{' '}
+                {plan.items.filter((f) => !f.exclude).length +
+                  (plan.knowledge?.length ?? 0)}{' '}
+                个片段
               </button>
               <button onClick={() => setExplorer('约束')}>XDC</button>
               <button onClick={() => setExplorer('搜索')}>搜索源码</button>
@@ -662,7 +758,9 @@ function App() {
                   ? 'Mock'
                   : store.model === 'deepseek-v4.1-flash'
                     ? 'DeepSeek Flash'
-                    : store.model}
+                    : store.model === 'offline'
+                      ? '仅本机工程'
+                      : store.model}
               </span>
               {running ? (
                 <button
@@ -693,17 +791,22 @@ function App() {
           <p>
             {store.mock
               ? '本地模拟 · 不会运行 Vivado 或操作板卡'
-              : 'OpenCode Go · ' +
-                (plan.knowledge?.length?'将发送所选资料'+(plan.items.some(i=>!i.exclude)?'与源码':''):plan.items.some((i) => !i.exclude)
-                  ? '将发送所选源码'
-                  : sid
-                    ? last?.ref && plan.summary !== false
-                      ? '已附加 XPR 快照'
-                      : '仅对话'
-                    : attached
-                      ? '将发送所选快照'
-                      : '仅对话') +
-                ' · 构建需工作台审批 · 硬件关闭'}
+              : store.model === 'offline'
+                ? '仅本机工程 · 发送键打开任务草稿 · 模型关闭'
+                : 'OpenCode Go · ' +
+                  (plan.knowledge?.length
+                    ? '将发送所选资料' +
+                      (plan.items.some((i) => !i.exclude) ? '与源码' : '')
+                    : plan.items.some((i) => !i.exclude)
+                      ? '将发送所选源码'
+                      : sid
+                        ? last?.ref && plan.summary !== false
+                          ? '已附加 XPR 快照'
+                          : '仅对话'
+                        : attached
+                          ? '将发送所选快照'
+                          : '仅对话') +
+                  ' · 构建需工作台审批 · 硬件关闭'}
           </p>
         </div>
       </main>
@@ -757,6 +860,11 @@ function App() {
                       {last?.ref?.title ?? (attached ? preview?.title : '无')}
                     </p>
                     <p>手动压缩暂不可用</p>
+                    <button className="browse" onClick={() => setPanel('作业')}>
+                      <Terminal />
+                      查看本机运行与日志
+                    </button>
+                    <p>v1.0 试用版 · HW-02 待验收</p>
                   </>
                 )}
                 <p>硬件访问　已禁用</p>
@@ -768,4 +876,31 @@ function App() {
     </div>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+async function boot() {
+  const root = createRoot(document.getElementById('root')!)
+  const grant = location.hash.match(/^#launch=([a-f0-9]{64})$/)?.[1]
+  if (grant) history.replaceState(null, '', location.pathname)
+  try {
+    const r = await fetch(
+      '/api/v1/access',
+      grant
+        ? {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-FPE': 'local' },
+            body: JSON.stringify({ code: grant }),
+          }
+        : {},
+    )
+    if (!r.ok && r.status !== 404) throw Error()
+    csrf = r.headers.get('x-fpe-csrf') ?? ''
+    root.render(<App />)
+  } catch {
+    root.render(
+      <div className="welcome">
+        <h2>需要本机授权</h2>
+        <p>请在工作台目录运行 Open-Workbench.ps1，使用新的启动链接。</p>
+      </div>,
+    )
+  }
+}
+void boot()
