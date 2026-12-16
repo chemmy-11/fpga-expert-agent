@@ -206,23 +206,6 @@ function formatTime(value: unknown): string {
   }
 }
 
-function formatMs(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-  if (Number.isInteger(value)) return `${value} ms`
-  return `${Number(value.toFixed(2))} ms`
-}
-
-function formatPercent(value: unknown): string {
-  if (value === null) return '不适用（null）'
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-  return `${(value * 100).toFixed(1)}%`
-}
-
-function formatBytes(value: unknown): string {
-  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
-  return `${value} B（${(value / 1048576).toFixed(2)} MiB）`
-}
-
 function effectiveVerdictOfFinding(finding: any): string | undefined {
   if (!finding || typeof finding !== 'object') return undefined
   if (
@@ -445,219 +428,6 @@ function FindingSide({ title, side }: { title: string; side: any }) {
   )
 }
 
-function RagResultView({
-  result,
-  latest = false,
-}: {
-  result: any
-  latest?: boolean
-}) {
-  const summary =
-    result?.summary && typeof result.summary === 'object' ? result.summary : {}
-  const resources =
-    result?.resources && typeof result.resources === 'object'
-      ? result.resources
-      : {}
-  const cases = arr(result?.cases)
-  const summaryWarnings = arr(summary.warnings)
-  const stat = [
-    {
-      label: '总数',
-      field: 'total',
-      value: summary.total ?? (cases.length || '—'),
-    },
-    { label: '命中', field: 'hits', value: summary.hits ?? '—' },
-    {
-      label: '不可用',
-      field: 'unavailable',
-      value: summary.unavailable ?? '—',
-    },
-    { label: '召回率', field: 'recall', value: formatPercent(summary.recall) },
-    {
-      label: '平均延迟',
-      field: 'avgLatencyMs',
-      value: formatMs(summary.avgLatencyMs),
-    },
-    {
-      label: '最大延迟',
-      field: 'maxLatencyMs',
-      value: formatMs(summary.maxLatencyMs),
-    },
-    {
-      label: 'P95 延迟',
-      field: 'p95LatencyMs',
-      value: formatMs(summary.p95LatencyMs),
-    },
-  ]
-  return (
-    <div className="regression-rag-result-body">
-      <div className="regression-rag-result-head">
-        <h4>{latest ? '最新评测结果' : '评测结果'}</h4>
-        <div className="regression-chip-row">
-          <span className="regression-chip regression-chip--neutral">
-            {formatTime(result?.createdAt)}
-          </span>
-          {result?.dataset ? (
-            <span className="regression-chip regression-chip--neutral">
-              数据集 {String(result.dataset)}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      {result?.id ? (
-        <p className="regression-meta-line">
-          记录 ID <code>{String(result.id)}</code>
-        </p>
-      ) : null}
-
-      <h5 className="regression-subtitle-label">摘要 summary</h5>
-      <dl className="regression-stat-grid">
-        {stat.map((item) => (
-          <div className="regression-stat" key={item.field}>
-            <dt>
-              <span>{item.label}</span>
-              <code>{item.field}</code>
-            </dt>
-            <dd>{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {summary.recallDefinition ? (
-        <p className="regression-hint">
-          口径：{String(summary.recallDefinition)}
-        </p>
-      ) : null}
-      <div className="regression-warning-row">
-        <span className="regression-field-tag">警告 warnings</span>
-        {summaryWarnings.length ? (
-          <span className="regression-chip-row">
-            {summaryWarnings.map((warning: any, index: number) => (
-              <span
-                className="regression-badge regression-badge--warn"
-                key={`${String(warning)}-${index}`}
-              >
-                {safeString(warning) || '—'}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="regression-hint-inline">无</span>
-        )}
-      </div>
-
-      <h5 className="regression-subtitle-label">资源采样 resources</h5>
-      <dl className="regression-facts regression-facts--compact">
-        <div>
-          <dt>rssBefore（评测前 RSS）</dt>
-          <dd>{formatBytes(resources.rssBefore)}</dd>
-        </div>
-        <div>
-          <dt>rssAfter（评测后 RSS）</dt>
-          <dd>{formatBytes(resources.rssAfter)}</dd>
-        </div>
-        <div>
-          <dt>rssDelta（前后差值）</dt>
-          <dd>{formatBytes(resources.rssDelta)}</dd>
-        </div>
-        <div>
-          <dt>heapUsed（结束时堆使用）</dt>
-          <dd>{formatBytes(resources.heapUsed)}</dd>
-        </div>
-      </dl>
-      <p className="regression-resource-note">
-        <span className="regression-field-tag">note</span>
-        {resources.note ? String(resources.note) : '—'}
-      </p>
-
-      <h5 className="regression-subtitle-label">逐项结果 cases</h5>
-      {cases.length === 0 ? (
-        <p className="regression-hint">该记录没有逐项 cases。</p>
-      ) : (
-        <div
-          className="regression-table-scroll"
-          role="region"
-          aria-label="本地 AMD RAG 逐项结果（可横向滚动）"
-          tabIndex={0}
-        >
-          <table className="regression-table regression-rag-table">
-            <caption className="regression-sr-only">
-              本地 AMD RAG 逐项检索结果
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">term</th>
-                <th scope="col">状态</th>
-                <th scope="col">hit</th>
-                <th scope="col">延迟 latencyMs</th>
-                <th scope="col">候选数 cards</th>
-                <th scope="col">精确匹配 exactCards</th>
-                <th scope="col">警告 warnings</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cases.map((item: any, index: number) => {
-                const warnings = arr(item?.warnings)
-                const unavailable = warnings.some(
-                  (warning: unknown) =>
-                    safeString(warning) === 'DOC_LOCAL_UNAVAILABLE',
-                )
-                const state = unavailable
-                  ? { label: '不可用', tone: 'warn' }
-                  : item?.hit === true
-                    ? { label: '命中', tone: 'pass' }
-                    : { label: '未命中', tone: 'fail' }
-                return (
-                  <tr
-                    key={`${safeString(item?.term)}-${index}`}
-                    data-case-state={
-                      unavailable ? 'unavailable' : item?.hit ? 'hit' : 'miss'
-                    }
-                  >
-                    <td>
-                      <code>{item?.term ?? '—'}</code>
-                    </td>
-                    <td>
-                      <span
-                        className={`regression-badge regression-badge--${state.tone}`}
-                      >
-                        {state.label}
-                      </span>
-                    </td>
-                    <td>
-                      <code>{String(item?.hit === true)}</code>
-                    </td>
-                    <td>{formatMs(item?.latencyMs)}</td>
-                    <td>{item?.cards ?? '—'}</td>
-                    <td>{item?.exactCards ?? '—'}</td>
-                    <td>
-                      {warnings.length ? (
-                        <ul className="regression-warning-list">
-                          {warnings.map((warning: any, wi: number) => (
-                            <li key={wi}>
-                              <code>{safeString(warning) || '—'}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <span className="regression-hint-inline">—</span>
-                      )}
-                      {item?.error ? (
-                        <div className="regression-case-error">
-                          error：{String(item.error)}
-                        </div>
-                      ) : null}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export function RegressionPanel({
   pid,
   request,
@@ -673,7 +443,6 @@ export function RegressionPanel({
   const baselineHeadingId = rid('baseline-heading')
   const candidatesHeadingId = rid('candidates-heading')
   const matrixHeadingId = rid('matrix-heading')
-  const ragHeadingId = rid('rag-heading')
   const createFieldTitleId = rid('create-title')
   const createBaselineId = rid('create-baseline')
   const createAllowedHintId = rid('create-allowed-hint')
@@ -690,8 +459,8 @@ export function RegressionPanel({
   const aliveRef = useRef(true)
   const requestRef = useRef(request)
   requestRef.current = request
-  const seqRef = useRef({ list: 0, tasks: 0, detail: 0, rag: 0, viewer: 0 })
-  const loadedRef = useRef({ list: false, tasks: false, rag: false })
+  const seqRef = useRef({ list: 0, tasks: 0, detail: 0, viewer: 0 })
+  const loadedRef = useRef({ list: false, tasks: false })
   const previousPidRef = useRef(pid)
   const createEpochRef = useRef(0)
   const detailEpochRef = useRef(0)
@@ -700,7 +469,6 @@ export function RegressionPanel({
   const addBusyRef = useRef(false)
   const rerunBusyRef = useRef(false)
   const saveMatrixBusyRef = useRef(false)
-  const ragBusyRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const [view, setView] = useState<'list' | 'create' | 'detail'>('list')
@@ -750,13 +518,6 @@ export function RegressionPanel({
   )
   const [savingMatrix, setSavingMatrix] = useState(false)
 
-  const [ragEvals, setRagEvals] = useState<any[]>([])
-  const [ragLoaded, setRagLoaded] = useState(false)
-  const [ragLoading, setRagLoading] = useState(false)
-  const [ragLoadError, setRagLoadError] = useState('')
-  const [ragRunning, setRagRunning] = useState(false)
-  const [ragStatus, setRagStatus] = useState<FeedbackMessage | null>(null)
-
   useEffect(() => {
     aliveRef.current = true
     return () => {
@@ -764,7 +525,6 @@ export function RegressionPanel({
       seqRef.current.list += 1
       seqRef.current.tasks += 1
       seqRef.current.detail += 1
-      seqRef.current.rag += 1
       seqRef.current.viewer += 1
     }
   }, [])
@@ -806,9 +566,8 @@ export function RegressionPanel({
     seqRef.current.list += 1
     seqRef.current.tasks += 1
     seqRef.current.detail += 1
-    seqRef.current.rag += 1
     seqRef.current.viewer += 1
-    loadedRef.current = { list: false, tasks: false, rag: false }
+    loadedRef.current = { list: false, tasks: false }
     createBusyRef.current = false
     addBusyRef.current = false
     rerunBusyRef.current = false
@@ -826,11 +585,6 @@ export function RegressionPanel({
     resetDetailFields()
     resetCreateFields()
     setCreating(false)
-    setRagEvals([])
-    setRagLoaded(false)
-    setRagLoading(false)
-    setRagLoadError('')
-    if (!ragBusyRef.current) setRagStatus(null)
   }
 
   async function loadList(
@@ -893,29 +647,6 @@ export function RegressionPanel({
     }
   }
 
-  async function loadRags(silent: boolean): Promise<boolean> {
-    const ticket = ++seqRef.current.rag
-    if (aliveRef.current) setRagLoading(true)
-    if (!silent && aliveRef.current) setRagLoadError('')
-    try {
-      const data = await requestRef.current('rag-evals', undefined, false)
-      if (!aliveRef.current || ticket !== seqRef.current.rag) return false
-      if (!Array.isArray(data)) throw new Error('返回数据格式无法识别')
-      setRagEvals(data)
-      setRagLoaded(true)
-      setRagLoadError('')
-      loadedRef.current.rag = true
-      return true
-    } catch (error) {
-      if (aliveRef.current && ticket === seqRef.current.rag)
-        setRagLoadError('加载评测记录失败：' + errorText(error))
-      return false
-    } finally {
-      if (aliveRef.current && ticket === seqRef.current.rag)
-        setRagLoading(false)
-    }
-  }
-
   async function loadDetail(
     regressionId: string,
     silent: boolean,
@@ -954,7 +685,6 @@ export function RegressionPanel({
     if (!active) return
     void loadList(pid, loadedRef.current.list)
     void loadTasks(pid, loadedRef.current.tasks)
-    void loadRags(loadedRef.current.rag)
     if (detailIdRef.current) void loadDetail(detailIdRef.current, true)
     // Only project and visibility transitions trigger a reload; action handlers
     // explicitly refresh the pieces they change. There is no polling here.
@@ -1515,63 +1245,6 @@ export function RegressionPanel({
     }
   }
 
-  async function runLocalRag() {
-    if (ragBusyRef.current) return
-    ragBusyRef.current = true
-    setRagRunning(true)
-    setRagStatus({
-      kind: 'info',
-      text: '正在运行本地 AMD RAG 评测（最多约十余条本地查询），请稍候…',
-    })
-    try {
-      const result = await requestRef.current('rag-evals', {}, false)
-      if (!aliveRef.current) return
-      if (
-        result &&
-        typeof result === 'object' &&
-        Array.isArray(result.cases) &&
-        result.summary &&
-        typeof result.summary === 'object'
-      ) {
-        seqRef.current.rag += 1
-        setRagLoading(false)
-        setRagEvals((previous) =>
-          [
-            result,
-            ...previous.filter((item: any) => item?.id !== result.id),
-          ].slice(0, 10),
-        )
-        setRagLoaded(true)
-        setRagLoadError('')
-        loadedRef.current.rag = true
-        setRagStatus({
-          kind: 'success',
-          text: `本地 AMD RAG 评测完成：命中 ${result.summary.hits ?? '—'} / 总数 ${result.summary.total ?? result.cases.length}，不可用 ${result.summary.unavailable ?? '—'}。`,
-        })
-      } else {
-        const refreshed = await loadRags(true)
-        if (!aliveRef.current) return
-        setRagStatus(
-          refreshed
-            ? { kind: 'success', text: '本地 AMD RAG 评测完成。' }
-            : {
-                kind: 'error',
-                text: '本地 AMD RAG 评测已完成，但重新读取评测记录失败。',
-              },
-        )
-      }
-    } catch (error) {
-      if (aliveRef.current)
-        setRagStatus({
-          kind: 'error',
-          text: '本地 AMD RAG 评测失败：' + errorText(error),
-        })
-    } finally {
-      ragBusyRef.current = false
-      if (aliveRef.current) setRagRunning(false)
-    }
-  }
-
   const evaluatedRuns = evaluatedRunList(tasks)
   const baselineEntry =
     evaluatedRuns.find((item) => item.run.id === formBaselineRunId) ?? null
@@ -1618,7 +1291,7 @@ export function RegressionPanel({
           </h2>
           <p className="regression-subtitle">
             {view === 'list'
-              ? '回归复现、对照矩阵与本地 AMD RAG 评测'
+              ? '回归复现与对照矩阵'
               : view === 'create'
                 ? '新建回归 · 冻结基线条件与检查项'
                 : '基线、候选对比与对照矩阵'}
@@ -1777,100 +1450,6 @@ export function RegressionPanel({
                     </li>
                   ))}
                 </ul>
-              ) : null}
-            </section>
-
-            <section
-              className="regression-section regression-rag"
-              aria-labelledby={ragHeadingId}
-            >
-              <div className="regression-section-head">
-                <div className="regression-section-heading">
-                  <h3 id={ragHeadingId}>本地 AMD RAG 评测</h3>
-                </div>
-                <div className="regression-actions">
-                  <button
-                    type="button"
-                    className="regression-btn regression-btn--primary"
-                    onClick={() => void runLocalRag()}
-                    disabled={ragRunning}
-                    aria-busy={ragRunning || undefined}
-                  >
-                    {ragRunning ? <Spinner /> : <Play aria-hidden="true" />}
-                    运行本地 AMD RAG 评测
-                  </button>
-                </div>
-              </div>
-              <p className="regression-rag-note">
-                评测本机 AMD 本地检索端点；资源为工作台进程采样，不等同于独立
-                AMD 部署进程资源。
-              </p>
-              <Feedback message={ragStatus} />
-              {ragLoading && !ragLoaded ? (
-                <p className="regression-loading-line" role="status">
-                  <Spinner />
-                  正在加载评测记录…
-                </p>
-              ) : null}
-              {ragLoading && ragLoaded ? (
-                <p className="regression-loading-line" role="status">
-                  <Spinner />
-                  正在刷新评测记录…
-                </p>
-              ) : null}
-              {ragLoadError ? (
-                <div
-                  className="regression-feedback regression-feedback--error"
-                  role="alert"
-                  aria-live="assertive"
-                >
-                  <span>{ragLoadError}</span>
-                  <button
-                    type="button"
-                    className="regression-btn regression-btn--small"
-                    onClick={() => void loadRags(loadedRef.current.rag)}
-                    disabled={ragLoading}
-                  >
-                    重试加载评测
-                  </button>
-                </div>
-              ) : null}
-              {ragLoaded && !ragLoadError && ragEvals.length === 0 ? (
-                <div className="regression-empty">
-                  <strong>尚无评测记录</strong>
-                  <p>
-                    点击“运行本地 AMD RAG
-                    评测”后，这里会显示摘要、资源采样和逐项结果。评测只访问本机
-                    AMD 本地检索端点。
-                  </p>
-                </div>
-              ) : null}
-              {ragEvals.length > 0 ? (
-                <div className="regression-rag-results">
-                  {ragEvals.map((result: any, index: number) =>
-                    index === 0 ? (
-                      <article
-                        className="regression-card regression-rag-result"
-                        key={result?.id ?? `rag-${index}`}
-                      >
-                        <RagResultView result={result} latest />
-                      </article>
-                    ) : (
-                      <details
-                        className="regression-card regression-rag-history"
-                        key={result?.id ?? `rag-${index}`}
-                      >
-                        <summary>
-                          更早的评测记录 · {formatTime(result?.createdAt)} ·
-                          命中 {result?.summary?.hits ?? '—'} / 总数{' '}
-                          {result?.summary?.total ?? arr(result?.cases).length}{' '}
-                          · 不可用 {result?.summary?.unavailable ?? '—'}
-                        </summary>
-                        <RagResultView result={result} />
-                      </details>
-                    ),
-                  )}
-                </div>
               ) : null}
             </section>
           </>

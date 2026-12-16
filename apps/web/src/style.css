@@ -256,6 +256,62 @@ textarea {
   margin-left: 10px;
   color: #9f9f9f;
 }
+.composer .model-controls {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 2px;
+  margin-right: auto;
+}
+.composer .model-pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.composer .model-pick--model {
+  flex: 1 1 170px;
+  max-width: 250px;
+}
+.composer .model-pick--effort {
+  flex: 0 0 auto;
+}
+.composer .model-caption {
+  flex: none;
+  margin-left: 0;
+  color: #9f9f9f;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.composer .model-select {
+  min-width: 0;
+  height: 28px;
+  padding: 2px 6px;
+  border: 1px solid #454545;
+  border-radius: 7px;
+  background: #1f1f1f;
+  color: #e8e8e8;
+  font: inherit;
+  font-size: 12px;
+}
+.composer .model-pick--model .model-select {
+  width: 100%;
+}
+.composer .model-pick--effort .model-select {
+  width: auto;
+  max-width: 110px;
+}
+.composer .model-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.composer .model-select:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 .bar button {
   padding: 6px 10px;
 }

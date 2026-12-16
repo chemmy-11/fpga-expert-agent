@@ -108,3 +108,72 @@ test('DSH sessions, tool boundary, fragments and route change', async () => {
     rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
   }
 }, 90000)
+
+test('DeepSeek thinking effort reaches the upstream as thinking + reasoning_effort', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fpe-reasoning-'))
+  const seen: any[] = []
+  const server = createServer(async (req, res) => {
+    let raw = ''
+    for await (const data of req) raw += data
+    const body = JSON.parse(raw)
+    seen.push(body)
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    const send = (delta: object, finish_reason: string | null = null) =>
+      res.write(
+        'data: ' +
+          JSON.stringify({
+            id: 'chatcmpl-reasoning',
+            object: 'chat.completion.chunk',
+            created: 1234567890,
+            model: body.model,
+            choices: [{ index: 0, delta, finish_reason }],
+          }) +
+          '\n\n',
+      )
+    send({ role: 'assistant' })
+    send({ content: '思考完成' })
+    send({}, 'stop')
+    res.end('data: [DONE]\n\n')
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const endpoint = 'http://127.0.0.1:' + (server.address() as any).port + '/v1'
+  try {
+    for (const [effort, wire] of [
+      ['max', 'max'],
+      ['low', 'low'],
+      ['off', undefined],
+    ] as const) {
+      const parts: string[] = []
+      const result = await runTurn({
+        home: join(dir, effort),
+        mode: 'chat',
+        sessionId: 'reasoning-' + effort,
+        route: { model: 'deepseek-flash', endpoint, key: 'fake' },
+        reasoningEffort: effort,
+        text: '测试思考深度',
+        signal: AbortSignal.timeout(25000),
+        onProfile: () => {},
+        onQueued: () => {},
+        onDelta: (text) => parts.push(text),
+        cancel: () => {},
+        request: async () => ({ outcome: 'rejected' }),
+      })
+      expect(result).toBe('思考完成')
+      expect(parts.join('')).toBe('思考完成')
+      const body = seen.at(-1)
+      expect(body.model).toBe('deepseek-flash')
+      if (wire) {
+        expect(body.thinking).toEqual({ type: 'enabled' })
+        expect(body.reasoning_effort).toBe(wire)
+      } else {
+        expect(body.thinking).toEqual({ type: 'disabled' })
+        expect(body.reasoning_effort).toBeUndefined()
+      }
+    }
+  } finally {
+    server.close()
+    server.closeAllConnections()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+  }
+}, 90000)

@@ -31,16 +31,16 @@ const resourceNote =
 
 // Local cards must match the intent of the doc-search term, not merely exist.
 const expectedPatterns: Record<AmdTerm, RegExp> = {
-  report_timing_summary: /report_timing_summary/i,
-  report_cdc: /report_cdc/i,
-  report_drc: /report_drc/i,
-  create_clock: /create_clock/i,
-  set_input_delay: /set_input_delay/i,
+  report_timing_summary: /report[\s_-]*timing[\s_-]*summary/i,
+  report_cdc: /report[\s_-]*cdc/i,
+  report_drc: /report[\s_-]*drc/i,
+  create_clock: /create[\s_-]*clock/i,
+  set_input_delay: /set[\s_-]*input[\s_-]*delay/i,
   UG903: /\bug[\s_-]*903\b/i,
   UG906: /\bug[\s_-]*906\b/i,
   UG949: /\bug[\s_-]*949\b/i,
-  report_clocks: /report_clocks/i,
-  check_timing: /check_timing/i,
+  report_clocks: /report[\s_-]*clocks/i,
+  check_timing: /check[\s_-]*timing/i,
 }
 
 function errorMessage(error: unknown) {

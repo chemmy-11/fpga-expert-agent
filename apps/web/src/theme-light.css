@@ -116,6 +116,20 @@
   color: #5b6576;
 }
 
+:root[data-theme='light'] .composer .model-caption {
+  color: #526176;
+}
+
+:root[data-theme='light'] .composer .model-select {
+  background: #f5f9ff;
+  border-color: #b9c9e0;
+  color: #17365f;
+}
+
+:root[data-theme='light'] .composer .model-select:focus-visible {
+  outline-color: #245fc4;
+}
+
 :root[data-theme='light'] .chosen {
   background: #dbe7fa;
   color: #17457f;

@@ -33,9 +33,12 @@ import {
 import {
   snapshot,
   message,
+  sessionModel,
   type Message,
   type Snapshot,
   type Citation,
+  type ModelChoice,
+  type ReasoningEffort,
 } from '../../../packages/contracts/src/index.ts'
 import './style.css'
 import './sidebar.css'
@@ -45,6 +48,7 @@ import { Explorer } from './Explorer.tsx'
 import { Settings as SettingsPanel } from './Settings.tsx'
 import { StartPage } from './StartPage.tsx'
 import { RegressionPanel } from './Regression.tsx'
+import { TerminalPanel } from './TerminalPanel.tsx'
 import {
   applyTheme,
   readTheme,
@@ -55,6 +59,34 @@ import {
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 const emptyPlan: ContextPlan = { items: [], budget: 6000, intent: 'auto' }
 applyTheme(readTheme())
+
+const effortLabels: Record<ReasoningEffort, string> = {
+  off: '关闭思考',
+  low: '低',
+  high: '高',
+  max: '最高',
+}
+type ModelPick = {
+  providerId: string
+  model: string
+  effort?: ReasoningEffort
+}
+function choiceId(pick: { providerId: string; model: string } | undefined) {
+  return pick ? pick.providerId + '::' + pick.model : ''
+}
+function initialEffort(
+  choice: ModelChoice,
+  requested?: ReasoningEffort,
+): ReasoningEffort | undefined {
+  if (choice.reasoningEfforts.length === 0) return undefined
+  if (requested && choice.reasoningEfforts.includes(requested)) return requested
+  return (
+    choice.defaultReasoningEffort ??
+    (choice.reasoningEfforts.includes('high')
+      ? 'high'
+      : choice.reasoningEfforts[0])
+  )
+}
 
 let csrf = ''
 async function request(path: string, body?: unknown, mock = true) {
@@ -210,6 +242,7 @@ function App() {
   const [resizing, setResizing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeMode>(() => readTheme())
+  const [modelPick, setModelPick] = useState<ModelPick | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
   const [error, setError] = useState('')
@@ -226,6 +259,18 @@ function App() {
   const drafts = useRef(new Map<string, string>())
   const draftKey = sid || pid + kind
   const options = store.projects.find((p) => p.id === pid)
+  const choices = store.modelSelections ?? []
+  const choicesSignature = choices
+    .map((choice) => choice.id + ':' + choice.ready)
+    .join('|')
+  const activeChoice = choices.find(
+    (choice) =>
+      choice.providerId === modelPick?.providerId &&
+      choice.model === modelPick?.model,
+  )
+  const activeEffort = activeChoice
+    ? initialEffort(activeChoice, modelPick?.effort)
+    : undefined
   const [preview, setPreview] = useState<Omit<Citation, 'id'>>()
   const [estimate, setEstimate] = useState('')
   const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
@@ -569,6 +614,62 @@ function App() {
     setDraft(drafts.current.get(draftKey) ?? '')
   }, [draftKey])
   useEffect(() => {
+    if (store.mock || store.model === 'offline') return
+    if (choices.length === 0) {
+      setModelPick(undefined)
+      return
+    }
+    const fallbackChoice =
+      choices.find(
+        (choice) =>
+          choice.providerId === store.providerId &&
+          choice.model === store.model,
+      ) ??
+      choices.find((choice) => choice.ready) ??
+      choices[0]
+    const fallback = (): ModelPick => ({
+      providerId: fallbackChoice.providerId,
+      model: fallbackChoice.model,
+      effort: initialEffort(fallbackChoice),
+    })
+    if (!sid) {
+      setModelPick(fallback())
+      return
+    }
+    let stale = false
+    request('sessions/' + encodeURIComponent(sid) + '/model', undefined, false)
+      .then((raw) => {
+        if (stale) return
+        const data = sessionModel.parse(raw)
+        const choice = choices.find(
+          (item) =>
+            item.providerId === data.providerId && item.model === data.model,
+        )
+        if (!choice) {
+          setModelPick(fallback())
+          return
+        }
+        setModelPick({
+          providerId: choice.providerId,
+          model: choice.model,
+          effort: initialEffort(choice, data.reasoningEffort),
+        })
+      })
+      .catch(() => {
+        if (!stale) setModelPick(fallback())
+      })
+    return () => {
+      stale = true
+    }
+  }, [
+    sid,
+    store.mock,
+    store.model === 'offline' ? 'offline' : '',
+    store.providerId,
+    store.model,
+    choicesSignature,
+  ])
+  useEffect(() => {
     if (!sid) return
     let live = true
     request('sessions/' + encodeURIComponent(sid) + '/turns')
@@ -590,9 +691,16 @@ function App() {
       showSection('任务')
       return
     }
-    if (store.modelReady === false) {
+    if (store.modelReady === false || (!store.mock && !activeChoice)) {
       setSettingsOpen(true)
       setError('请先在设置中选择可用的模型供应商')
+      return
+    }
+    if (!store.mock && activeChoice && !activeChoice.ready) {
+      setSettingsOpen(true)
+      setError(
+        '当前模型未配置密钥，请设置环境变量 DEEPSEEK_API_KEY 或在设置中选择其他模型',
+      )
       return
     }
     if (!text.trim() || busy || running || !online) return
@@ -614,7 +722,20 @@ function App() {
         ).id
       await request(
         'sessions/' + key + '/turns',
-        { text, context: store.mock ? undefined : plan },
+        {
+          text,
+          context: store.mock ? undefined : plan,
+          ...(!store.mock && activeChoice
+            ? {
+                providerId: activeChoice.providerId,
+                model: activeChoice.model,
+                ...(activeEffort !== undefined &&
+                activeChoice.reasoningEfforts.includes(activeEffort)
+                  ? { reasoningEffort: activeEffort }
+                  : {}),
+              }
+            : {}),
+        },
         store.mock,
       )
       setPlan((p) => ({
@@ -642,12 +763,11 @@ function App() {
     ? 'Mock'
     : store.model === 'offline'
       ? '仅本机工程'
-      : store.modelReady === false
-        ? '未配置模型'
-        : (store.provider ??
-          (store.model === 'deepseek-v4.1-flash'
-            ? 'DeepSeek Flash'
-            : (store.model ?? '')))
+      : activeChoice
+        ? activeChoice.label
+        : store.modelReady === false
+          ? '未配置模型'
+          : (store.provider ?? 'DeepSeek 官方')
   const dockStyle = { '--right-width': `${rightWidth}px` } as CSSProperties
   return (
     <div className="flex h-dvh app-shell">
@@ -1043,15 +1163,84 @@ function App() {
               >
                 <Plus />
               </button>
-              <span
-                title={
-                  store.provider
-                    ? store.provider + ' · ' + (store.model ?? '')
-                    : store.model
-                }
-              >
-                {modelLabel}
-              </span>
+              {store.mock || store.model === 'offline' ? (
+                <span title={modelLabel}>{modelLabel}</span>
+              ) : (
+                <div className="model-controls">
+                  <label className="model-pick model-pick--model">
+                    <span className="model-caption">模型</span>
+                    <select
+                      className="model-select"
+                      aria-label="选择模型"
+                      title="选择本会话使用的模型"
+                      value={choiceId(activeChoice)}
+                      disabled={!activeChoice || busy || running}
+                      onChange={(event) => {
+                        const choice = choices.find(
+                          (item) => item.id === event.target.value,
+                        )
+                        if (!choice) return
+                        setModelPick({
+                          providerId: choice.providerId,
+                          model: choice.model,
+                          effort: initialEffort(choice),
+                        })
+                      }}
+                    >
+                      {!choices.length && <option value="">未配置模型</option>}
+                      {choices.map((choice) => (
+                        <option
+                          key={choice.id}
+                          value={choice.id}
+                          disabled={!choice.ready}
+                        >
+                          {choice.label}
+                          {choice.ready ? '' : '（未配置密钥）'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="model-pick model-pick--effort">
+                    <span className="model-caption">思考</span>
+                    <select
+                      className="model-select"
+                      aria-label="思考深度"
+                      title={
+                        activeChoice?.reasoningEfforts.length
+                          ? '调整本会话的思考深度'
+                          : '当前模型使用自身默认思考参数'
+                      }
+                      value={activeEffort ?? ''}
+                      disabled={
+                        !activeChoice?.reasoningEfforts.length ||
+                        busy ||
+                        running
+                      }
+                      onChange={(event) => {
+                        if (!activeChoice) return
+                        const effort = event.target.value as ReasoningEffort
+                        if (!activeChoice.reasoningEfforts.includes(effort))
+                          return
+                        setModelPick({
+                          providerId: activeChoice.providerId,
+                          model: activeChoice.model,
+                          effort,
+                        })
+                      }}
+                    >
+                      {activeChoice?.reasoningEfforts.length ? (
+                        activeChoice.reasoningEfforts.map((effort) => (
+                          <option key={effort} value={effort}>
+                            {effortLabels[effort]}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="">默认</option>
+                      )}
+                    </select>
+                  </label>
+                </div>
+              )}
               {running ? (
                 <button
                   className="send"
@@ -1085,7 +1274,12 @@ function App() {
                 ? '仅本机工程 · 发送键打开任务草稿 · 模型关闭'
                 : store.modelReady === false
                   ? '未配置模型 · 请在左下角“设置”中添加或选择供应商'
-                  : (store.provider ?? 'OpenCode Go') +
+                  : (activeChoice
+                      ? activeChoice.providerName +
+                        (activeChoice.reasoningEfforts.length && activeEffort
+                          ? ' · 思考：' + effortLabels[activeEffort]
+                          : '')
+                      : (store.provider ?? 'DeepSeek 官方')) +
                     ' · ' +
                     (plan.knowledge?.length
                       ? '将发送所选资料' +
@@ -1250,6 +1444,12 @@ function App() {
                         setExplorer('文件')
                       }}
                     />
+                  ) : tab.section === '终端' ? (
+                    <TerminalPanel
+                      request={request}
+                      mock={store.mock}
+                      active={right && selected}
+                    />
                   ) : tab.section === '回归' ? (
                     <RegressionPanel
                       pid={pid}
@@ -1300,7 +1500,7 @@ function App() {
           }
           theme={theme}
           onThemeChange={setTheme}
-          version="1.1.0"
+          version="1.1.1"
         />
       )}
     </div>

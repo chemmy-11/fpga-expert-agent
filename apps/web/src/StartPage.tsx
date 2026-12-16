@@ -10,6 +10,7 @@ const tones: Record<string, string> = {
   'AMD 文档': 'orange',
   技能: 'cyan',
   回归: 'neutral',
+  终端: 'cyan',
 }
 
 type Props = {

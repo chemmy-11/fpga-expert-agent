@@ -116,12 +116,21 @@ test('v1.0.2: DSH start page, sliding sidebars and top mode switch', async ({
     await expect(sidebar).toBeVisible()
     await expect(activeTab).toHaveText('开始')
     await expect(page.locator('aside.right-side .start-mark')).toBeVisible()
-    await expect(startItems).toHaveCount(7)
+    await expect(startItems).toHaveCount(8)
     expect(
       await startItems.evaluateAll((els) =>
         els.map((el) => el.getAttribute('aria-label')),
       ),
-    ).toEqual(['任务', '作业', '编辑', '知识库', 'AMD 文档', '技能', '回归'])
+    ).toEqual([
+      '任务',
+      '作业',
+      '编辑',
+      '知识库',
+      'AMD 文档',
+      '技能',
+      '回归',
+      '终端',
+    ])
     await page.waitForTimeout(350)
     await page.screenshot({ path: info.outputPath('v102-start-dark.png') })
 
@@ -134,7 +143,7 @@ test('v1.0.2: DSH start page, sliding sidebars and top mode switch', async ({
       .getByRole('button', { name: '打开开始页面', exact: true })
       .click()
     await expect(activeTab).toHaveText('开始')
-    await expect(startItems).toHaveCount(7)
+    await expect(startItems).toHaveCount(8)
 
     // Right sidebar slides away and becomes inert when collapsed.
     await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
@@ -258,7 +267,7 @@ test('v1.0.2: settings primary navigation and light theme switching', async ({
     await categories.getByRole('button', { name: '关于', exact: true }).click()
     const about = page.locator('.settings-about')
     await expect(about).toContainText('FPGA Expert Agent')
-    await expect(about).toContainText('v1.1.0')
+    await expect(about).toContainText('v1.1.1')
     await expect(about).toContainText('本机单机试用限定')
     await expect(about).toContainText('保存在本机浏览器')
     await expect(about).toContainText('硬件访问')
@@ -271,7 +280,7 @@ test('v1.0.2: settings primary navigation and light theme switching', async ({
       .getByRole('button', { name: '模型供应商', exact: true })
       .click()
     await expect(
-      page.getByText('OpenCode Go', { exact: true }).first(),
+      page.getByText('DeepSeek 官方', { exact: true }).first(),
     ).toBeVisible()
     await expect(
       categories.getByRole('button', { name: '模型供应商', exact: true }),

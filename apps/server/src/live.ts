@@ -8,6 +8,7 @@ import {
   decision,
   type Session,
   type Citation,
+  type ReasoningEffort,
 } from '../../../packages/contracts/src/index.ts'
 import { hash, now, create, seed } from './mock.ts'
 import { redact } from '../../../packages/runner/src/verify.ts'
@@ -16,10 +17,14 @@ import { workspace, WorkspaceError } from './workspace.ts'
 import { assemble, prompt, verifyRefs } from './manifest.ts'
 import {
   BUILTIN_PROVIDER_ID,
+  builtinDefaultReasoningEffort,
+  builtinReasoningEfforts,
+  builtinSupportsReasoning,
   isLoopbackEndpoint,
   lookupRouteByModel,
   lookupRouteByModelEndpoint,
   lookupRouteByProvider,
+  lookupSelectedRoute,
   resolveActiveProvider,
   type ResolvedRoute,
 } from './providers.ts'
@@ -29,6 +34,7 @@ export type Options = {
   offline?: boolean
   dir: string
   route: Route
+  builtinModels?: string[]
   models?: string[]
   routes?: Route[]
   projects?: Record<string, string>
@@ -37,6 +43,13 @@ export type Options = {
 const conflict = () => {
   throw Object.assign(Error(), { statusCode: 409 })
 }
+export type TurnSelection =
+  | string
+  | {
+      providerId?: string
+      model?: string
+      reasoningEffort?: ReasoningEffort
+    }
 export function liveService(
   db: Database.Database,
   opt: Options,
@@ -140,7 +153,7 @@ export function liveService(
   function begin(
     s: Session,
     text: string,
-    selected?: string,
+    selected?: TurnSelection,
     context?: ContextPlan,
   ) {
     if (opt.offline) throw new WorkspaceError('本机工程模式未启用模型', 403)
@@ -163,18 +176,35 @@ export function liveService(
     const previousRoute: ResolvedRoute | undefined = meta.providerId
       ? providerRoute
       : lookupRouteByModelEndpoint(db, opt, meta.model, meta.endpoint)
+    const selection =
+      selected === undefined
+        ? undefined
+        : typeof selected === 'string'
+          ? { model: selected }
+          : selected
+    const currentRoute = meta.providerId
+      ? providerRoute
+      : (lookupRouteByModelEndpoint(db, opt, meta.model, meta.endpoint) ??
+        lookupRouteByModel(db, opt, meta.model))
     let route: ResolvedRoute | undefined
-    if (selected !== undefined) {
-      // Explicit legacy model selection always resolves by model name.
-      route = lookupRouteByModel(db, opt, selected)
-    } else if (meta.providerId) {
+    if (selection) {
+      if (selection.providerId) {
+        route = lookupSelectedRoute(
+          db,
+          opt,
+          selection.providerId,
+          selection.model,
+        )
+      } else if (selection.model !== undefined) {
+        // Explicit legacy model selection resolves by model name.
+        route = lookupRouteByModel(db, opt, selection.model)
+      } else {
+        route = currentRoute
+      }
+    } else {
       // Never silently retarget a session whose provider has gone away to
       // another provider that happens to share a model name or endpoint.
-      route = providerRoute
-    } else {
-      route =
-        lookupRouteByModelEndpoint(db, opt, meta.model, meta.endpoint) ??
-        lookupRouteByModel(db, opt, meta.model)
+      route = meta.providerId ? providerRoute : currentRoute
     }
     if (!previousRoute) {
       if (meta.providerId)
@@ -186,14 +216,14 @@ export function liveService(
     }
     if (!route)
       throw new WorkspaceError(
-        selected !== undefined
+        selection
           ? '所选模型未配置或已移除，请刷新后重试'
           : '模型供应商不可用，请新建会话',
         409,
       )
-    if (route.providerId === BUILTIN_PROVIDER_ID && !opt.route.key)
+    if (route.providerId === BUILTIN_PROVIDER_ID && !route.key)
       throw new WorkspaceError(
-        'OpenCode Go 未配置密钥，请在设置中选择模型供应商',
+        'DeepSeek 官方未配置密钥，请先在设置中保存 API Key、设置环境变量 DEEPSEEK_API_KEY，或选择模型供应商',
         403,
       )
     const model = route.model
@@ -206,17 +236,43 @@ export function liveService(
         '模型供应商地址已变更，已有会话不会把历史发送到新地址，请新建会话',
         409,
       )
-    const switching = model !== meta.model
-    if (switching && old.state !== 'finished') return conflict()
+    const allowedEfforts =
+      route.providerId === BUILTIN_PROVIDER_ID && builtinSupportsReasoning(opt)
+        ? builtinReasoningEfforts(opt)
+        : []
+    let reasoningEffort: ReasoningEffort | undefined
+    if (selection?.reasoningEffort !== undefined) {
+      if (!allowedEfforts.includes(selection.reasoningEffort))
+        throw new WorkspaceError('所选模型不支持调整思考深度', 400)
+      reasoningEffort = selection.reasoningEffort
+    } else if (allowedEfforts.length > 0) {
+      const preserved =
+        route.providerId === meta.providerId &&
+        route.model === meta.model &&
+        typeof meta.reasoningEffort === 'string' &&
+        allowedEfforts.includes(meta.reasoningEffort)
+          ? (meta.reasoningEffort as ReasoningEffort)
+          : undefined
+      reasoningEffort = preserved ?? builtinDefaultReasoningEffort(opt)
+    }
+    const switching =
+      model !== meta.model ||
+      route.providerId !== meta.providerId ||
+      reasoningEffort !== meta.reasoningEffort
+    if (switching && old.state !== 'finished' && old.state !== 'idle')
+      return conflict()
     const base = join(opt.dir, 'dsh', s.mode, sid)
     const previous = meta.branch ? join(base, 'branches', meta.branch) : base
     const branch = switching ? randomUUID() : meta.branch
     const home = branch ? join(base, 'branches', branch) : base
+    const routeMeta = { ...meta }
+    delete routeMeta.reasoningEffort
     const routeJson = JSON.stringify({
-      ...meta,
+      ...routeMeta,
       model,
       endpoint: route.endpoint,
       providerId: route.providerId,
+      ...(reasoningEffort ? { reasoningEffort } : {}),
       branch,
     })
     const ref: Citation | undefined = meta.ref
@@ -244,8 +300,8 @@ export function liveService(
       ).run(sid, epoch, old.sdk_id, routeJson, old.profile_sha, time)
     } else
       db.prepare(
-        "UPDATE runtime_segments SET state='running' WHERE session_id=?",
-      ).run(sid)
+        "UPDATE runtime_segments SET state='running', route_json=? WHERE session_id=? AND epoch=?",
+      ).run(routeJson, sid, epoch)
     db.prepare(
       "UPDATE sessions SET epoch=?,updated_at=?,title=CASE WHEN title='新会话' THEN ? ELSE title END WHERE id=?",
     ).run(epoch, time, Array.from(text).slice(0, 28).join(''), sid)
@@ -301,6 +357,7 @@ export function liveService(
           mode: s.mode,
           sessionId: old.sdk_id,
           route,
+          reasoningEffort,
           signal,
           snapshot: assistant.ref?.text,
           text: prompt(text, refs),
@@ -481,6 +538,16 @@ export function liveService(
     begin,
     decide,
     requests: () => Array.from(waits.values(), (w) => w.payload),
+    sessionModel(sid: string) {
+      const meta = JSON.parse(segment(sid).route_json)
+      return {
+        providerId: typeof meta.providerId === 'string' ? meta.providerId : '',
+        model: typeof meta.model === 'string' ? meta.model : '',
+        ...(typeof meta.reasoningEffort === 'string'
+          ? { reasoningEffort: meta.reasoningEffort as ReasoningEffort }
+          : {}),
+      }
+    },
     create(pid: string, mode: Session['mode'], snapshotSha?: string) {
       const cat = snapshotSha ? ws.catalog(pid) : undefined
       if (cat?.localOnly) throw new WorkspaceError('该工程仅限本地')
@@ -488,6 +555,12 @@ export function liveService(
       if (ref?.sha !== snapshotSha) return conflict()
       const id = create(db, pid, mode)
       const active = resolveActiveProvider(db, opt)
+      const reasoningEffort =
+        active.id === BUILTIN_PROVIDER_ID &&
+        active.ready &&
+        builtinSupportsReasoning(opt)
+          ? builtinDefaultReasoningEffort(opt)
+          : undefined
       db.prepare(
         "UPDATE runtime_segments SET profile_sha='new',route_json=? WHERE session_id=?",
       ).run(
@@ -495,6 +568,7 @@ export function liveService(
           model: active.model,
           endpoint: active.endpoint,
           providerId: active.id,
+          ...(reasoningEffort ? { reasoningEffort } : {}),
           ref,
         }),
         id,

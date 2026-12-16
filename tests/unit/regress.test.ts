@@ -1697,7 +1697,7 @@ test('local AMD RAG evaluation measures latency, recall excluding unavailable ca
           return [
             {
               exact: true,
-              text: 'Syntax: report_timing_summary -delay_type min',
+              text: 'Report Timing Summary dialog: launch from Reports > Timing',
             },
           ]
         case 'report_cdc':

@@ -1,0 +1,1120 @@
+/* Local AMD RAG evaluation panel. Every rule is scoped under .rag-panel and
+ * every class/prefix is rag-* so the panel can be embedded in the shared
+ * right-side workbench (320-760px) without depending on regression styles.
+ * Dark is the base theme; :root[data-theme='light'] supplies the light palette
+ * and a few overrides needed to beat global element rules. */
+
+.rag-panel {
+  --rag-surface: #202020;
+  --rag-surface-2: #292929;
+  --rag-surface-3: #323232;
+  --rag-card-bg: #242424;
+  --rag-history-bg: #1e1e1e;
+  --rag-border: var(--line, #343434);
+  --rag-border-strong: #474747;
+  --rag-text: #efefef;
+  --rag-text-soft: #d2d2d2;
+  --rag-muted: var(--muted, #a3a3a3);
+  --rag-faint: #969696;
+  --rag-code-text: #dcdcdc;
+  --rag-accent: #d8d8d8;
+  --rag-primary-bg: #ececec;
+  --rag-primary-text: #171717;
+  --rag-primary-hover: #ffffff;
+  --rag-btn-bg: #292929;
+  --rag-btn-hover: #343434;
+  --rag-btn-text: #ececec;
+  --rag-focus: #f2f2f2;
+  --rag-pre-bg: #151515;
+  --rag-pre-text: #dddddd;
+  --rag-pass-text: #8fe4c2;
+  --rag-pass-bg: #14352c;
+  --rag-pass-border: #215746;
+  --rag-fail-text: #ffb0a6;
+  --rag-fail-bg: #401d1a;
+  --rag-fail-border: #70342d;
+  --rag-warn-text: #ffd68a;
+  --rag-warn-bg: #3a2d14;
+  --rag-warn-border: #695021;
+  --rag-info-text: #b9d6ff;
+  --rag-info-bg: #1a2e46;
+  --rag-info-border: #34577c;
+  --rag-neutral-text: #d3d3d3;
+  --rag-neutral-bg: #2b2b2b;
+  --rag-neutral-border: #414141;
+  --rag-success-text: var(--rag-pass-text);
+  --rag-success-bg: var(--rag-pass-bg);
+  --rag-success-border: var(--rag-pass-border);
+  --rag-danger-text: var(--rag-fail-text);
+  --rag-danger-bg: var(--rag-fail-bg);
+  --rag-danger-border: var(--rag-fail-border);
+  --rag-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03), 0 6px 18px rgba(0, 0, 0, 0.14);
+
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 10px 11px 11px;
+  overflow: visible;
+  border: 1px solid var(--rag-border);
+  border-radius: 12px;
+  background: var(--rag-surface);
+  color: var(--rag-text);
+  font:
+    12.5px/1.55 'Segoe UI',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+    sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+  isolation: isolate;
+  box-shadow: var(--rag-shadow);
+}
+
+:root[data-theme='light'] .rag-panel {
+  --rag-surface: #f7f9fc;
+  --rag-surface-2: #eef2f8;
+  --rag-surface-3: #e3eaf4;
+  --rag-card-bg: #ffffff;
+  --rag-history-bg: #f4f7fb;
+  --rag-border: var(--line, #d8dee8);
+  --rag-border-strong: #b7c4d7;
+  --rag-text: #1b2638;
+  --rag-text-soft: #334155;
+  --rag-muted: var(--muted, #5b6576);
+  --rag-faint: #64728a;
+  --rag-code-text: #26364d;
+  --rag-accent: #245fc4;
+  --rag-primary-bg: #1f5bb8;
+  --rag-primary-text: #ffffff;
+  --rag-primary-hover: #174896;
+  --rag-btn-bg: #ffffff;
+  --rag-btn-hover: #e9f0fa;
+  --rag-btn-text: #1d2b41;
+  --rag-focus: #245fc4;
+  --rag-pre-bg: #f0f4fa;
+  --rag-pre-text: #1c2738;
+  --rag-pass-text: #0b6240;
+  --rag-pass-bg: #e3f5ec;
+  --rag-pass-border: #97cfb5;
+  --rag-fail-text: #9f2016;
+  --rag-fail-bg: #fdebe9;
+  --rag-fail-border: #ebb1aa;
+  --rag-warn-text: #765000;
+  --rag-warn-bg: #fff3d6;
+  --rag-warn-border: #dfbf70;
+  --rag-info-text: #174b8a;
+  --rag-info-bg: #e7f0fd;
+  --rag-info-border: #a6c5ed;
+  --rag-neutral-text: #38475e;
+  --rag-neutral-bg: #edf1f7;
+  --rag-neutral-border: #c9d3e1;
+  --rag-shadow:
+    0 1px 2px rgba(25, 45, 80, 0.05), 0 4px 14px rgba(25, 45, 80, 0.05);
+  color-scheme: light;
+}
+
+.rag-panel,
+.rag-panel *,
+.rag-panel *::before,
+.rag-panel *::after {
+  box-sizing: border-box;
+}
+
+.rag-panel,
+.rag-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rag-border-strong) transparent;
+}
+
+/* --------------------------------------------------------------------------
+ * Local resets for global element rules (style.css / theme-light.css)
+ * ------------------------------------------------------------------------ */
+
+.rag-panel h3,
+.rag-panel h4,
+.rag-panel h5 {
+  margin: 0;
+  padding: 0;
+  color: var(--rag-text);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.rag-panel p {
+  margin: 0;
+  color: var(--rag-text-soft);
+  font-size: inherit;
+  line-height: 1.6;
+}
+
+.rag-panel code {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  color: var(--rag-code-text);
+  font:
+    11px/1.5 'Cascadia Mono',
+    Consolas,
+    'Courier New',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.rag-panel ul,
+.rag-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rag-panel dl,
+.rag-panel dt,
+.rag-panel dd {
+  margin: 0;
+  padding: 0;
+}
+
+.rag-panel pre {
+  margin: 0;
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+}
+
+.rag-panel small {
+  color: var(--rag-muted);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.rag-panel .rag-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Heading and description
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rag-panel .rag-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.rag-panel .rag-title svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--rag-accent);
+}
+
+.rag-panel .rag-desc {
+  color: var(--rag-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rag-panel .rag-desc code {
+  padding: 0 3px;
+  border: 1px solid var(--rag-border);
+  border-radius: 5px;
+  background: var(--rag-surface-2);
+  font-size: 10.5px;
+}
+
+/* --------------------------------------------------------------------------
+ * Service state, buttons and spinners
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-service-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+  min-width: 0;
+}
+
+.rag-panel .rag-service-row > .rag-btn {
+  margin-left: auto;
+}
+
+.rag-panel .rag-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid var(--rag-neutral-border);
+  border-radius: 999px;
+  background: var(--rag-neutral-bg);
+  color: var(--rag-neutral-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-status--neutral {
+  border-color: var(--rag-neutral-border);
+  background: var(--rag-neutral-bg);
+  color: var(--rag-neutral-text);
+}
+
+.rag-panel .rag-status--pass {
+  border-color: var(--rag-pass-border);
+  background: var(--rag-pass-bg);
+  color: var(--rag-pass-text);
+}
+
+.rag-panel .rag-status--warn {
+  border-color: var(--rag-warn-border);
+  background: var(--rag-warn-bg);
+  color: var(--rag-warn-text);
+}
+
+.rag-panel .rag-status--info {
+  border-color: var(--rag-info-border);
+  background: var(--rag-info-bg);
+  color: var(--rag-info-text);
+}
+
+.rag-panel .rag-status--fail {
+  border-color: var(--rag-fail-border);
+  background: var(--rag-fail-bg);
+  color: var(--rag-fail-text);
+}
+
+.rag-panel .rag-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.rag-panel .rag-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  min-height: 30px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--rag-border-strong);
+  border-radius: 8px;
+  background: var(--rag-btn-bg);
+  color: var(--rag-btn-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.rag-panel .rag-btn:hover:not(:disabled) {
+  border-color: var(--rag-border-strong);
+  background: var(--rag-btn-hover);
+  color: var(--rag-btn-text);
+}
+
+.rag-panel .rag-btn--primary {
+  border-color: var(--rag-primary-bg);
+  background: var(--rag-primary-bg);
+  color: var(--rag-primary-text);
+  font-weight: 680;
+}
+
+.rag-panel .rag-btn--primary:hover:not(:disabled) {
+  border-color: var(--rag-primary-hover);
+  background: var(--rag-primary-hover);
+  color: var(--rag-primary-text);
+}
+
+.rag-panel .rag-btn--ghost {
+  border-color: var(--rag-border);
+  background: transparent;
+  color: var(--rag-text-soft);
+}
+
+.rag-panel .rag-btn--ghost:hover:not(:disabled) {
+  border-color: var(--rag-border-strong);
+  background: var(--rag-btn-hover);
+  color: var(--rag-btn-text);
+}
+
+.rag-panel .rag-btn--small {
+  min-height: 24px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.rag-panel .rag-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rag-panel .rag-btn svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.rag-panel .rag-btn--small svg {
+  width: 12px;
+  height: 12px;
+}
+
+.rag-panel .rag-btn:focus-visible,
+.rag-panel summary:focus-visible,
+.rag-panel [tabindex]:focus-visible {
+  outline: 2px solid var(--rag-focus);
+  outline-offset: 2px;
+}
+
+.rag-panel .rag-spinner {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: rag-spin 0.8s linear infinite;
+}
+
+@keyframes rag-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rag-panel .rag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Notes, feedback and start log
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-service-note {
+  padding: 0 2px;
+  color: var(--rag-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rag-panel .rag-inline-error {
+  padding: 0 2px;
+  color: var(--rag-danger-text);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rag-panel .rag-mock-note {
+  padding: 6px 8px;
+  border: 1px dashed var(--rag-border-strong);
+  border-radius: 8px;
+  background: var(--rag-surface-2);
+  color: var(--rag-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.rag-panel .rag-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--rag-info-border);
+  border-radius: 8px;
+  background: var(--rag-info-bg);
+  color: var(--rag-info-text);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-feedback--info {
+  border-color: var(--rag-info-border);
+  background: var(--rag-info-bg);
+  color: var(--rag-info-text);
+}
+
+.rag-panel .rag-feedback--success {
+  border-color: var(--rag-success-border);
+  background: var(--rag-success-bg);
+  color: var(--rag-success-text);
+}
+
+.rag-panel .rag-feedback--error {
+  border-color: var(--rag-danger-border);
+  background: var(--rag-danger-bg);
+  color: var(--rag-danger-text);
+}
+
+/* Beat `.ops [role='alert']` from style.css even when this panel lives inside
+ * the workbench's `.ops` wrapper. */
+.rag-panel .rag-feedback--error[role='alert'],
+.rag-panel .rag-inline-error[role='alert'] {
+  color: var(--rag-danger-text);
+}
+
+.rag-panel .rag-feedback > span:not(.rag-spinner) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.rag-panel .rag-feedback > .rag-btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.rag-panel .rag-feedback > .rag-spinner {
+  width: 11px;
+  height: 11px;
+}
+
+.rag-panel .rag-log {
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.rag-panel .rag-log > summary {
+  color: var(--rag-text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-log > summary:hover {
+  color: var(--rag-text);
+}
+
+.rag-panel .rag-log[open] > summary {
+  margin-bottom: 5px;
+}
+
+.rag-panel .rag-log pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 8px 9px;
+  overflow: auto;
+  border: 1px solid var(--rag-border);
+  border-radius: 8px;
+  background: var(--rag-pre-bg);
+  color: var(--rag-pre-text);
+  font:
+    10.5px/1.55 'Cascadia Mono',
+    Consolas,
+    'Courier New',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------------
+ * Results list and cards
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-results {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 0 0;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid var(--rag-border);
+  background: transparent;
+}
+
+.rag-panel .rag-results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.rag-panel .rag-results-title {
+  color: var(--rag-text-soft);
+  font-size: 12.5px;
+  font-weight: 660;
+}
+
+.rag-panel .rag-results-count {
+  color: var(--rag-faint);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.rag-panel .rag-results-refresh {
+  margin-left: auto;
+}
+
+.rag-panel .rag-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+  color: var(--rag-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.rag-panel .rag-loading .rag-spinner {
+  color: var(--rag-muted);
+}
+
+.rag-panel .rag-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 10px;
+  border: 1px dashed var(--rag-border-strong);
+  border-radius: 9px;
+  background: var(--rag-surface-2);
+  color: var(--rag-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.rag-panel .rag-empty strong {
+  color: var(--rag-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.rag-panel .rag-empty p {
+  color: var(--rag-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.rag-panel .rag-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.rag-panel .rag-result,
+.rag-panel .rag-history {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--rag-card-border);
+  border-radius: 10px;
+  color: var(--rag-text);
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+}
+
+.rag-panel .rag-result {
+  background: var(--rag-card-bg);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
+}
+
+.rag-panel .rag-history {
+  background: var(--rag-history-bg);
+}
+
+.rag-panel .rag-history > summary {
+  color: var(--rag-text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-history > summary:hover {
+  color: var(--rag-text);
+}
+
+.rag-panel .rag-history[open] > summary {
+  margin-bottom: 8px;
+}
+
+.rag-panel .rag-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rag-panel .rag-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.rag-panel .rag-result-head h4 {
+  color: var(--rag-text);
+  font-size: 12.5px;
+  font-weight: 680;
+}
+
+.rag-panel .rag-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.rag-panel .rag-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 7px;
+  border: 1px solid var(--rag-neutral-border);
+  border-radius: 999px;
+  background: var(--rag-neutral-bg);
+  color: var(--rag-neutral-text);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-meta-line {
+  color: var(--rag-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-meta-line code {
+  color: var(--rag-muted);
+  font-size: 10px;
+}
+
+.rag-panel .rag-subtitle {
+  margin-top: 2px;
+  color: var(--rag-text-soft);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.rag-panel .rag-subtitle code {
+  margin-left: 3px;
+  color: var(--rag-faint);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Summary: each stat is a single inline line (label + value); only the row
+ * wraps between stats, never into a raw English-field second line. */
+.rag-panel .rag-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.rag-panel .rag-stat {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid var(--rag-border);
+  border-radius: 7px;
+  background: var(--rag-surface-2);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.rag-panel .rag-stat dt {
+  flex: none;
+  margin: 0;
+  color: var(--rag-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rag-panel .rag-stat dd {
+  flex: none;
+  margin: 0;
+  color: var(--rag-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.rag-panel .rag-hint {
+  color: var(--rag-muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-hint-inline {
+  color: var(--rag-muted);
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-field-tag {
+  display: inline-block;
+  margin-right: 5px;
+  color: var(--rag-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+/* --------------------------------------------------------------------------
+ * Warnings, resources, badges and facts
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-warning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 6px;
+  min-width: 0;
+}
+
+.rag-panel .rag-warning-row .rag-field-tag {
+  margin-right: 0;
+}
+
+.rag-panel .rag-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--rag-neutral-border);
+  border-radius: 6px;
+  background: var(--rag-neutral-bg);
+  color: var(--rag-neutral-text);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-badge--neutral {
+  border-color: var(--rag-neutral-border);
+  background: var(--rag-neutral-bg);
+  color: var(--rag-neutral-text);
+}
+
+.rag-panel .rag-badge--pass {
+  border-color: var(--rag-pass-border);
+  background: var(--rag-pass-bg);
+  color: var(--rag-pass-text);
+}
+
+.rag-panel .rag-badge--fail {
+  border-color: var(--rag-fail-border);
+  background: var(--rag-fail-bg);
+  color: var(--rag-fail-text);
+}
+
+.rag-panel .rag-badge--warn {
+  border-color: var(--rag-warn-border);
+  background: var(--rag-warn-bg);
+  color: var(--rag-warn-text);
+}
+
+.rag-panel .rag-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.rag-panel .rag-facts > div {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--rag-border);
+  border-radius: 6px;
+  background: var(--rag-surface-2);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.rag-panel .rag-facts dt {
+  flex: none;
+  margin: 0;
+  color: var(--rag-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rag-panel .rag-facts dd {
+  flex: none;
+  margin: 0;
+  color: var(--rag-text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.rag-panel .rag-resource-note {
+  color: var(--rag-muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+ * Cases table (horizontal scroll region)
+ * ------------------------------------------------------------------------ */
+
+.rag-panel .rag-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--rag-border);
+  border-radius: 8px;
+  background: var(--rag-card-bg);
+  overscroll-behavior-x: contain;
+}
+
+.rag-panel .rag-table {
+  width: 100%;
+  min-width: 660px;
+  margin: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+  color: var(--rag-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.rag-panel .rag-table th,
+.rag-panel .rag-table td {
+  min-width: 0;
+  padding: 5px 7px;
+  border-right: 1px solid var(--rag-border);
+  border-bottom: 1px solid var(--rag-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.rag-panel .rag-table th:last-child,
+.rag-panel .rag-table td:last-child {
+  border-right: 0;
+}
+
+.rag-panel .rag-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.rag-panel .rag-table thead th {
+  background: var(--rag-surface-3);
+  color: var(--rag-text-soft);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.rag-panel .rag-table td {
+  color: var(--rag-text-soft);
+}
+
+.rag-panel .rag-table td code {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.rag-panel .rag-table td:first-child code {
+  color: var(--rag-text);
+  font-weight: 600;
+}
+
+.rag-panel .rag-warning-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rag-panel .rag-warning-list code {
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.rag-panel .rag-case-error {
+  margin-top: 2px;
+  color: var(--rag-danger-text);
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+ * Light theme overrides for global element rules
+ * ------------------------------------------------------------------------ */
+
+:root[data-theme='light'] .rag-panel code {
+  color: var(--rag-code-text);
+}
+
+:root[data-theme='light'] .rag-panel [role='alert'] {
+  color: var(--rag-danger-text);
+}
+
+:root[data-theme='light'] .rag-panel .rag-feedback--error[role='alert'],
+:root[data-theme='light'] .rag-panel .rag-inline-error[role='alert'] {
+  color: var(--rag-danger-text);
+}
+
+:root[data-theme='light'] .rag-panel .rag-log pre {
+  background: var(--rag-pre-bg);
+  color: var(--rag-pre-text);
+}
+
+:root[data-theme='light'] .rag-panel .rag-btn:hover:not(:disabled) {
+  border-color: var(--rag-border-strong);
+  background: var(--rag-btn-hover);
+  color: var(--rag-btn-text);
+}
+
+:root[data-theme='light'] .rag-panel .rag-btn--primary:hover:not(:disabled) {
+  border-color: var(--rag-primary-hover);
+  background: var(--rag-primary-hover);
+  color: var(--rag-primary-text);
+}
+
+:root[data-theme='light'] .rag-panel .rag-btn--ghost:hover:not(:disabled) {
+  border-color: var(--rag-border-strong);
+  background: var(--rag-btn-hover);
+  color: var(--rag-btn-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Narrow sidebar and reduced motion
+ * ------------------------------------------------------------------------ */
+
+@media (max-width: 480px) {
+  .rag-panel {
+    gap: 7px;
+    padding: 9px 9px 10px;
+  }
+
+  .rag-panel .rag-result,
+  .rag-panel .rag-history {
+    padding: 8px;
+  }
+
+  .rag-panel .rag-btn {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+
+  .rag-panel .rag-btn--small {
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+
+  .rag-panel .rag-table th,
+  .rag-panel .rag-table td {
+    padding: 5px 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rag-panel *,
+  .rag-panel *::before,
+  .rag-panel *::after {
+    transition-duration: 0.001ms !important;
+  }
+
+  .rag-panel .rag-spinner {
+    animation: none;
+    opacity: 0.75;
+  }
+}

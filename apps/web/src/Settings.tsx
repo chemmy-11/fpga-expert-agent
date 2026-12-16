@@ -143,7 +143,8 @@ export function Settings({
   const [formError, setFormError] = useState('')
   const busy = pending !== null
   const editing = editingId !== null
-  const shownVersion = (version?.trim() || '1.1.0').replace(/^v/i, '')
+  const editingBuiltin = editingId === 'builtin'
+  const shownVersion = (version?.trim() || '1.1.1').replace(/^v/i, '')
 
   useEffect(() => {
     requestRef.current = request
@@ -217,7 +218,7 @@ export function Settings({
   }
 
   function openEdit(provider: Provider) {
-    if (inFlight.current || provider.builtin) return
+    if (inFlight.current) return
     setEditingId(provider.id)
     setDraft({
       name: provider.name,
@@ -257,6 +258,11 @@ export function Settings({
   async function saveProvider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (inFlight.current) return
+    const apiKey = draft.apiKey.trim()
+    if (editingBuiltin && !apiKey && !clearKey && !editingHasKey) {
+      setFormError('请输入 DeepSeek API Key')
+      return
+    }
     inFlight.current = true
     setPending({ kind: 'save' })
     setFormError('')
@@ -274,14 +280,17 @@ export function Settings({
       model: draft.model.trim(),
     }
     if (editingId !== null) body.id = editingId
-    const apiKey = draft.apiKey.trim()
     if (editingId !== null && clearKey) body.apiKey = ''
     else if (apiKey) body.apiKey = apiKey
     let updated: SettingsData | undefined
     try {
       updated = (await requestRef.current(
-        'settings/providers',
-        body,
+        editingBuiltin ? 'settings/builtin-key' : 'settings/providers',
+        editingBuiltin
+          ? {
+              ...(clearKey ? { apiKey: '' } : apiKey ? { apiKey } : {}),
+            }
+          : body,
         false,
       )) as SettingsData
     } catch (error: unknown) {
@@ -300,7 +309,7 @@ export function Settings({
       setFormError('')
       setActionError('')
       setConfirmId(null)
-      setNotice('已保存供应商')
+      setNotice(editingBuiltin ? '已保存内置模型密钥' : '已保存供应商')
     }
     onChanged()
   }
@@ -556,8 +565,14 @@ export function Settings({
                   <h3 className="settings-section-title">模型供应商</h3>
                   <p className="settings-desc">
                     {
-                      '当前模型供应商用于新建会话；配置只保存在本机，API Key 不会回显。'
+                      '当前模型供应商作为新会话默认值；对话卡片可按会话另选模型与思考深度。配置只保存在本机，API Key 不会回显。'
                     }
+                  </p>
+                  <p className="settings-desc">
+                    内置 DeepSeek 官方提供 deepseek-flash 与
+                    deepseek-v4-pro；API Key
+                    可在下方内置卡片中保存到本机，也可由启动环境变量
+                    DEEPSEEK_API_KEY 提供。也可以添加自定义兼容供应商。
                   </p>
                 </div>
                 {settings && !loading && !loadError && !formOpen && (
@@ -624,18 +639,28 @@ export function Settings({
                       className="settings-form"
                       onSubmit={saveProvider}
                       noValidate
-                      aria-label={editing ? '编辑供应商' : '添加供应商'}
+                      aria-label={
+                        editingBuiltin
+                          ? '配置内置模型密钥'
+                          : editing
+                            ? '编辑供应商'
+                            : '添加供应商'
+                      }
                     >
                       <div className="settings-form-head">
                         <Server aria-hidden="true" />
                         <h4 className="settings-form-title">
-                          {editing ? '编辑供应商' : '添加供应商'}
+                          {editingBuiltin
+                            ? '配置 DeepSeek 官方密钥'
+                            : editing
+                              ? '编辑供应商'
+                              : '添加供应商'}
                         </h4>
                       </div>
                       <div className="settings-field">
                         <label htmlFor={nameId}>供应商名称</label>
                         <input
-                          ref={firstField}
+                          ref={editingBuiltin ? undefined : firstField}
                           id={nameId}
                           className="settings-input"
                           name="name"
@@ -643,7 +668,7 @@ export function Settings({
                           autoComplete="off"
                           placeholder="例如：DeepSeek API"
                           value={draft.name}
-                          disabled={busy}
+                          disabled={busy || editingBuiltin}
                           onChange={(event) =>
                             setDraft((current) => ({
                               ...current,
@@ -665,7 +690,7 @@ export function Settings({
                           placeholder="https://api.deepseek.com/v1"
                           aria-describedby={endpointHintId}
                           value={draft.endpoint}
-                          disabled={busy}
+                          disabled={busy || editingBuiltin}
                           onChange={(event) =>
                             setDraft((current) => ({
                               ...current,
@@ -691,7 +716,7 @@ export function Settings({
                             spellCheck={false}
                             placeholder="例如：deepseek-chat"
                             value={draft.model}
-                            disabled={busy}
+                            disabled={busy || editingBuiltin}
                             onChange={(event) =>
                               setDraft((current) => ({
                                 ...current,
@@ -703,6 +728,7 @@ export function Settings({
                         <div className="settings-field">
                           <label htmlFor={apiKeyId}>API Key</label>
                           <input
+                            ref={editingBuiltin ? firstField : undefined}
                             id={apiKeyId}
                             className="settings-input"
                             name="apiKey"
@@ -710,11 +736,15 @@ export function Settings({
                             autoComplete="off"
                             spellCheck={false}
                             placeholder={
-                              editing
-                                ? clearKey
-                                  ? '保存后将清除本机保存的密钥'
-                                  : '已保存，留空保持原密钥'
-                                : '可选；本地兼容服务可留空'
+                              editingBuiltin
+                                ? editingHasKey
+                                  ? '已保存，留空保持原密钥；输入新值可替换'
+                                  : '输入 DeepSeek API Key（不会回显）'
+                                : editing
+                                  ? clearKey
+                                    ? '保存后将清除本机保存的密钥'
+                                    : '已保存，留空保持原密钥'
+                                  : '可选；本地兼容服务可留空'
                             }
                             value={draft.apiKey}
                             disabled={busy || clearKey}
@@ -742,7 +772,9 @@ export function Settings({
                                 }))
                             }}
                           />
-                          清除已保存的 API Key
+                          {editingBuiltin
+                            ? '清除本机保存的 DeepSeek API Key'
+                            : '清除已保存的 API Key'}
                         </label>
                       )}
                       {formError && (
@@ -756,7 +788,7 @@ export function Settings({
                           className="settings-btn settings-btn-save"
                           disabled={busy}
                         >
-                          保存供应商
+                          {editingBuiltin ? '保存密钥' : '保存供应商'}
                         </button>
                         <button
                           type="button"
@@ -783,8 +815,7 @@ export function Settings({
                         formOpen && editingId === provider.id
                       const showActivate =
                         !current || (provider.builtin && !provider.ready)
-                      const showActions =
-                        confirming || showActivate || !provider.builtin
+                      const showActions = true
                       const readyTitle = provider.builtin
                         ? '未配置密钥，暂时无法设为当前'
                         : '供应商尚未就绪，暂时无法设为当前'
@@ -885,6 +916,19 @@ export function Settings({
                                         }
                                       >
                                         设为当前
+                                      </button>
+                                    )}
+                                    {provider.builtin && (
+                                      <button
+                                        type="button"
+                                        className="settings-btn"
+                                        disabled={busy}
+                                        onClick={() => openEdit(provider)}
+                                      >
+                                        <KeyRound aria-hidden="true" />
+                                        {provider.hasKey
+                                          ? '更新密钥'
+                                          : '设置密钥'}
                                       </button>
                                     )}
                                     {!provider.builtin && (

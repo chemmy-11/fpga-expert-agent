@@ -8,6 +8,8 @@ import { tasks } from './tasks.ts'
 import { edits } from './changes.ts'
 import { amd } from './amd.ts'
 import { regress } from './regress.ts'
+import { createTerminalManager } from './terminal.ts'
+import { createRagService } from './ragService.ts'
 import {
   draft,
   editInput,
@@ -39,7 +41,9 @@ export function operations(
   const t = tasks(db, live.ws, dir, live.create),
     e = edits(db, live.ws, dir),
     kb = live.kb,
-    r = regress(db, dir, { tasks: t })
+    r = regress(db, dir, { tasks: t }),
+    terminals = createTerminalManager(),
+    ragService = createRagService({ cwd: process.cwd() })
   const int = setInterval(() => {
     try {
       t.dispatch()
@@ -50,6 +54,8 @@ export function operations(
   int.unref()
   server.addHook('onClose', async () => {
     clearInterval(int)
+    terminals.closeAll()
+    ragService.close()
     t.close()
   })
   server.register(async (s) => {
@@ -140,6 +146,128 @@ export function operations(
     )
     get('rag-evals', () => r.listRag())
     post('rag-evals', ragEval.default({}), (b) => r.evaluateRag(b))
+    get('rag/service/status', () => ragService.status())
+    post('rag/service/start', z.strictObject({}), () => ragService.start())
+    const terminalAfter = z.coerce.number().int().nonnegative().default(0)
+    get('terminals', () => terminals.list())
+    get('terminals/:id', (key, q) =>
+      terminals.snapshot(key, terminalAfter.parse(q?.after ?? 0)),
+    )
+    s.get('/api/v1/terminals/:id/stream', async (req, reply) => {
+      const key = id.parse((req.params as any).id)
+      const after = terminalAfter.parse((req.query as any)?.after ?? 0)
+      terminals.snapshot(key, after)
+      reply.hijack()
+      const raw = reply.raw
+      raw.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      })
+      raw.write(': connected\n\n')
+      let closed = false
+      let closeAfterFlush = false
+      let blocked = false
+      let pending: string[] = []
+      let pendingBytes = 0
+      const MAX_PENDING_BYTES = 1024 * 1024
+      const MAX_PENDING_FRAMES = 512
+      let unsubscribe: (() => void) | undefined
+      const heartbeat = setInterval(() => {
+        if (!closed && !raw.writableEnded && !blocked) raw.write(': ping\n\n')
+      }, 15000)
+      const finish = () => {
+        if (closed) return
+        closed = true
+        clearInterval(heartbeat)
+        raw.removeListener('drain', flush)
+        unsubscribe?.()
+        pending = []
+        pendingBytes = 0
+        if (!raw.writableEnded) raw.end()
+      }
+      const flush = () => {
+        if (closed || raw.writableEnded) return
+        blocked = false
+        while (pending.length && !blocked && !closed) {
+          const frame = pending.shift()!
+          pendingBytes -= Buffer.byteLength(frame)
+          let ok = true
+          try {
+            ok = raw.write(frame)
+          } catch {
+            finish()
+            return
+          }
+          if (!ok) blocked = true
+        }
+        if (!blocked && pending.length === 0 && closeAfterFlush) finish()
+      }
+      const sendFrame = (frame: string, isFinal = false) => {
+        if (closed || raw.writableEnded) return
+        if (isFinal) closeAfterFlush = true
+        if (blocked) {
+          pending.push(frame)
+          pendingBytes += Buffer.byteLength(frame)
+          if (
+            pendingBytes > MAX_PENDING_BYTES ||
+            pending.length > MAX_PENDING_FRAMES
+          ) {
+            finish()
+          }
+          return
+        }
+        let ok = true
+        try {
+          ok = raw.write(frame)
+        } catch {
+          finish()
+          return
+        }
+        if (!ok) blocked = true
+        if (isFinal && ok) finish()
+      }
+      raw.on('drain', flush)
+      raw.on('close', () => {
+        if (closed) return
+        closed = true
+        clearInterval(heartbeat)
+        raw.removeListener('drain', flush)
+        unsubscribe?.()
+        pending = []
+        pendingBytes = 0
+      })
+      try {
+        unsubscribe = terminals.subscribe(key, after, (event) => {
+          if (closed || raw.writableEnded) return
+          const final = event.type === 'state' && event.state === 'closed'
+          sendFrame(
+            `id: ${event.seq}\nevent: terminal\ndata: ${JSON.stringify(event)}\n\n`,
+            final,
+          )
+        })
+        if (closed) unsubscribe()
+      } catch {
+        finish()
+      }
+    })
+    post(
+      'terminals',
+      z.strictObject({ kind: z.enum(['shell', 'mcp-vivado']) }),
+      (b) => terminals.create(b.kind),
+    )
+    post(
+      'terminals/:id/input',
+      z.strictObject({ text: z.string().max(8000) }),
+      (b, key) => terminals.input(key, b.text),
+    )
+    post('terminals/:id/interrupt', z.strictObject({}), (_b, key) =>
+      terminals.interrupt(key),
+    )
+    post('terminals/:id/close', z.strictObject({}), (_b, key) =>
+      terminals.close(key),
+    )
     get('runner', () =>
       t.queue.db
         .prepare(

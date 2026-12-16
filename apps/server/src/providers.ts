@@ -3,20 +3,34 @@ import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import type { Route } from '../../../packages/runtime/src/gateway.ts'
 import type {
+  ModelChoice,
   ModelSettings,
   ProviderInput,
+  ReasoningEffort,
 } from '../../../packages/contracts/src/index.ts'
 import { WorkspaceError } from './workspace.ts'
 import { now } from './mock.ts'
 
 export type ProviderOptions = {
   route: Route
+  /** Optional built-in model catalog (DeepSeek official: flash + pro). */
+  builtinModels?: string[]
   models?: string[]
   routes?: Route[]
   offline?: boolean
 }
 
 export const BUILTIN_PROVIDER_ID = 'builtin'
+export const BUILTIN_PROVIDER_NAME = 'DeepSeek 官方'
+export const DEEPSEEK_DEFAULT_MODEL = 'deepseek-flash'
+export const DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/v1'
+export const DEEPSEEK_MODELS = ['deepseek-flash', 'deepseek-v4-pro'] as const
+export const DEEPSEEK_REASONING_EFFORTS: ReasoningEffort[] = [
+  'off',
+  'low',
+  'high',
+  'max',
+]
 export const PROVIDER_SETTINGS_KEY = 'model.providers'
 
 const storedProvider = z.strictObject({
@@ -29,11 +43,13 @@ const storedProvider = z.strictObject({
 const storedSettings = z.strictObject({
   activeProviderId: z.string().nullable().optional(),
   providers: z.array(storedProvider),
+  builtinApiKey: z.string().max(500).optional(),
 })
 type StoredProvider = z.infer<typeof storedProvider>
 type StoredSettings = {
   activeProviderId: string | null
   providers: StoredProvider[]
+  builtinApiKey?: string
 }
 
 export type ProviderEntry = {
@@ -67,6 +83,9 @@ export function loadStoredSettings(db: Database.Database): StoredSettings {
       return {
         activeProviderId: parsed.data.activeProviderId ?? null,
         providers: parsed.data.providers,
+        ...(parsed.data.builtinApiKey !== undefined
+          ? { builtinApiKey: parsed.data.builtinApiKey }
+          : {}),
       }
   } catch {}
   warnCorrupt(db)
@@ -79,16 +98,84 @@ function saveStoredSettings(db: Database.Database, settings: StoredSettings) {
   ).run(PROVIDER_SETTINGS_KEY, JSON.stringify(settings), now())
 }
 
-function builtinEntry(opt: ProviderOptions): ProviderEntry {
+function builtinEntry(
+  opt: ProviderOptions,
+  storedApiKey?: string,
+): ProviderEntry {
+  const apiKey = storedApiKey || opt.route.key
   return {
     id: BUILTIN_PROVIDER_ID,
-    name: 'OpenCode Go',
+    name: BUILTIN_PROVIDER_NAME,
     endpoint: opt.route.endpoint,
     model: opt.route.model,
-    apiKey: opt.route.key,
+    apiKey,
     builtin: true,
-    ready: Boolean(opt.route.key),
+    ready: Boolean(apiKey),
   }
+}
+
+function builtinModelIds(opt: ProviderOptions): string[] {
+  const configured =
+    opt.builtinModels && opt.builtinModels.length > 0
+      ? opt.builtinModels
+      : [opt.route.model]
+  const ids: string[] = []
+  for (const model of [opt.route.model, ...configured]) {
+    if (model && !ids.includes(model)) ids.push(model)
+  }
+  return ids
+}
+
+export function builtinSupportsReasoning(opt: ProviderOptions): boolean {
+  return Boolean(opt.builtinModels && opt.builtinModels.length > 0)
+}
+
+export function builtinReasoningEfforts(
+  opt: ProviderOptions,
+): ReasoningEffort[] {
+  return builtinSupportsReasoning(opt) ? [...DEEPSEEK_REASONING_EFFORTS] : []
+}
+
+export function builtinDefaultReasoningEffort(
+  opt: ProviderOptions,
+): ReasoningEffort | undefined {
+  return builtinSupportsReasoning(opt) ? 'high' : undefined
+}
+
+function selectionKey(providerId: string, model: string): string {
+  return providerId + '::' + model
+}
+
+export function modelSelections(
+  db: Database.Database,
+  opt: ProviderOptions,
+): ModelChoice[] {
+  const stored = loadStoredSettings(db)
+  const builtin = builtinEntry(opt, stored.builtinApiKey)
+  const efforts = builtinReasoningEfforts(opt)
+  const defaultEffort = builtinDefaultReasoningEffort(opt)
+  const choices: ModelChoice[] = builtinModelIds(opt).map((model) => ({
+    id: selectionKey(BUILTIN_PROVIDER_ID, model),
+    providerId: BUILTIN_PROVIDER_ID,
+    providerName: builtin.name,
+    model,
+    label: builtin.name + ' · ' + model,
+    ready: builtin.ready,
+    reasoningEfforts: efforts,
+    ...(defaultEffort ? { defaultReasoningEffort: defaultEffort } : {}),
+  }))
+  for (const provider of stored.providers) {
+    choices.push({
+      id: selectionKey(provider.id, provider.model),
+      providerId: provider.id,
+      providerName: provider.name,
+      model: provider.model,
+      label: provider.name + ' · ' + provider.model,
+      ready: true,
+      reasoningEfforts: [],
+    })
+  }
+  return choices
 }
 function customEntry(provider: StoredProvider): ProviderEntry {
   return {
@@ -106,8 +193,9 @@ function resolveEntry(
   providers: StoredProvider[],
   savedActiveId: string | null,
   opt: ProviderOptions,
+  builtinApiKey?: string,
 ): ProviderEntry {
-  const builtin = builtinEntry(opt)
+  const builtin = builtinEntry(opt, builtinApiKey)
   const customs = providers.map(customEntry)
   if (savedActiveId === builtin.id) {
     if (builtin.ready) return builtin
@@ -127,22 +215,24 @@ function view(settings: StoredSettings, opt: ProviderOptions): ModelSettings {
     settings.providers,
     settings.activeProviderId,
     opt,
+    settings.builtinApiKey,
   )
   return {
     offline: Boolean(opt.offline),
     activeId: active.id,
-    providers: [builtinEntry(opt), ...settings.providers.map(customEntry)].map(
-      (entry) => ({
-        id: entry.id,
-        name: entry.name,
-        endpoint: entry.endpoint,
-        model: entry.model,
-        builtin: entry.builtin,
-        hasKey: Boolean(entry.apiKey),
-        ready: entry.ready,
-        active: entry.id === active.id,
-      }),
-    ),
+    providers: [
+      builtinEntry(opt, settings.builtinApiKey),
+      ...settings.providers.map(customEntry),
+    ].map((entry) => ({
+      id: entry.id,
+      name: entry.name,
+      endpoint: entry.endpoint,
+      model: entry.model,
+      builtin: entry.builtin,
+      hasKey: Boolean(entry.apiKey),
+      ready: entry.ready,
+      active: entry.id === active.id,
+    })),
   }
 }
 
@@ -151,7 +241,12 @@ export function resolveActiveProvider(
   opt: ProviderOptions,
 ): ProviderEntry {
   const stored = loadStoredSettings(db)
-  return resolveEntry(stored.providers, stored.activeProviderId, opt)
+  return resolveEntry(
+    stored.providers,
+    stored.activeProviderId,
+    opt,
+    stored.builtinApiKey,
+  )
 }
 
 export function modelSettingsView(
@@ -232,6 +327,7 @@ export function saveProvider(
       do providerId = 'p_' + randomBytes(6).toString('hex')
       while (ids.has(providerId))
       const next: StoredSettings = {
+        ...stored,
         activeProviderId: providerId,
         providers: [
           ...stored.providers,
@@ -265,8 +361,27 @@ export function saveProvider(
       i === index ? updated : provider,
     )
     const next: StoredSettings = {
+      ...stored,
       activeProviderId: stored.activeProviderId,
       providers,
+    }
+    saveStoredSettings(db, next)
+    return view(next, opt)
+  })()
+}
+
+export function saveBuiltinKey(
+  db: Database.Database,
+  opt: ProviderOptions,
+  input: { apiKey?: string },
+): ModelSettings {
+  return db.transaction(() => {
+    const stored = loadStoredSettings(db)
+    const next: StoredSettings = { ...stored }
+    if (input.apiKey !== undefined) {
+      const cleaned = input.apiKey.trim()
+      if (cleaned) next.builtinApiKey = cleaned
+      else delete next.builtinApiKey
     }
     saveStoredSettings(db, next)
     return view(next, opt)
@@ -287,8 +402,14 @@ export function removeProvider(
     const providers = stored.providers.filter(
       (provider) => provider.id !== providerId,
     )
-    const active = resolveEntry(providers, stored.activeProviderId, opt)
+    const active = resolveEntry(
+      providers,
+      stored.activeProviderId,
+      opt,
+      stored.builtinApiKey,
+    )
     const next: StoredSettings = {
+      ...stored,
       activeProviderId: active.id,
       providers,
     }
@@ -306,17 +427,18 @@ export function setActiveProvider(
     const stored = loadStoredSettings(db)
     const target =
       providerId === BUILTIN_PROVIDER_ID
-        ? builtinEntry(opt)
+        ? builtinEntry(opt, stored.builtinApiKey)
         : stored.providers
             .map(customEntry)
             .find((provider) => provider.id === providerId)
     if (!target) throw new WorkspaceError('未找到该模型供应商', 404)
     if (target.builtin && !target.ready)
       throw new WorkspaceError(
-        'OpenCode Go 未配置密钥，请先填写密钥或选择其他模型供应商',
+        'DeepSeek 官方未配置密钥，请先在设置中保存 API Key、设置环境变量 DEEPSEEK_API_KEY，或选择其他模型供应商',
         400,
       )
     const next: StoredSettings = {
+      ...stored,
       activeProviderId: providerId,
       providers: stored.providers,
     }
@@ -352,12 +474,12 @@ export function lookupRouteByModel(
 ): ResolvedRoute | undefined {
   const legacy = legacyRoutes(opt).find((route) => route.model === model)
   if (legacy) return resolved(legacy)
-  const custom = loadStoredSettings(db).providers.find(
-    (provider) => provider.model === model,
-  )
+  const stored = loadStoredSettings(db)
+  const custom = stored.providers.find((provider) => provider.model === model)
   if (custom) return routeForProvider(customEntry(custom))
-  const builtin = builtinEntry(opt)
-  if (builtin.model === model) return routeForProvider(builtin)
+  const builtin = builtinEntry(opt, stored.builtinApiKey)
+  if (builtinModelIds(opt).includes(model))
+    return { ...routeForProvider(builtin), model }
   return undefined
 }
 
@@ -366,12 +488,30 @@ export function lookupRouteByProvider(
   opt: ProviderOptions,
   providerId: string,
 ): ResolvedRoute | undefined {
+  const stored = loadStoredSettings(db)
   if (providerId === BUILTIN_PROVIDER_ID)
-    return routeForProvider(builtinEntry(opt))
-  const custom = loadStoredSettings(db).providers.find(
-    (provider) => provider.id === providerId,
-  )
+    return routeForProvider(builtinEntry(opt, stored.builtinApiKey))
+  const custom = stored.providers.find((provider) => provider.id === providerId)
   return custom ? routeForProvider(customEntry(custom)) : undefined
+}
+
+export function lookupSelectedRoute(
+  db: Database.Database,
+  opt: ProviderOptions,
+  providerId: string,
+  model?: string,
+): ResolvedRoute | undefined {
+  if (providerId === BUILTIN_PROVIDER_ID) {
+    const stored = loadStoredSettings(db)
+    const builtin = builtinEntry(opt, stored.builtinApiKey)
+    const wanted = model ?? builtin.model
+    if (!builtinModelIds(opt).includes(wanted)) return undefined
+    return { ...routeForProvider(builtin), model: wanted }
+  }
+  const route = lookupRouteByProvider(db, opt, providerId)
+  if (!route) return undefined
+  if (model !== undefined && model !== route.model) return undefined
+  return route
 }
 
 export function lookupRouteByModelEndpoint(
@@ -384,12 +524,13 @@ export function lookupRouteByModelEndpoint(
     (route) => route.model === model && route.endpoint === endpoint,
   )
   if (legacy) return resolved(legacy)
-  const custom = loadStoredSettings(db).providers.find(
+  const stored = loadStoredSettings(db)
+  const custom = stored.providers.find(
     (provider) => provider.model === model && provider.endpoint === endpoint,
   )
   if (custom) return routeForProvider(customEntry(custom))
-  const builtin = builtinEntry(opt)
-  if (builtin.model === model && builtin.endpoint === endpoint)
-    return routeForProvider(builtin)
+  const builtin = builtinEntry(opt, stored.builtinApiKey)
+  if (builtinModelIds(opt).includes(model) && builtin.endpoint === endpoint)
+    return { ...routeForProvider(builtin), model }
   return undefined
 }

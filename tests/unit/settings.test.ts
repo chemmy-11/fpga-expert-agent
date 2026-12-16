@@ -6,6 +6,9 @@ import { app } from '../../apps/server/src/app.ts'
 import { openDatabase } from '../../packages/db/src/index.ts'
 import { liveService, type Options } from '../../apps/server/src/live.ts'
 import {
+  DEEPSEEK_DEFAULT_MODEL,
+  DEEPSEEK_ENDPOINT,
+  DEEPSEEK_MODELS,
   isLoopbackEndpoint,
   removeProvider,
   saveProvider,
@@ -62,7 +65,7 @@ test('settings: builtin defaults, provider lifecycle, key remains private and su
     expect(data.providers).toEqual([
       {
         id: 'builtin',
-        name: 'OpenCode Go',
+        name: 'DeepSeek 官方',
         endpoint: 'http://127.0.0.1:1/v1',
         model: 'builtin-model',
         builtin: true,
@@ -453,7 +456,7 @@ test('settings: strict bodies, endpoint validation and length boundaries', async
     const data = await c.settings()
     expect(data.providers[0]).toMatchObject({
       id: 'builtin',
-      name: 'OpenCode Go',
+      name: 'DeepSeek 官方',
       endpoint: 'http://127.0.0.1:1/v1',
       model: 'builtin-model',
     })
@@ -570,13 +573,13 @@ test('bootstrap and health expose the resolved provider, readiness and offline s
     let boot = (await c.get('bootstrap')).json().data
     expect(boot).toMatchObject({
       model: 'builtin-model',
-      provider: 'OpenCode Go',
+      provider: 'DeepSeek 官方',
       modelReady: true,
     })
     let health = (await c.get('health')).json().data
     expect(health).toMatchObject({
       model: 'builtin-model',
-      provider: 'OpenCode Go',
+      provider: 'DeepSeek 官方',
       modelReady: true,
     })
     let res = await c.post('settings/providers', {
@@ -608,13 +611,13 @@ test('bootstrap and health expose the resolved provider, readiness and offline s
     boot = (await c.get('bootstrap')).json().data
     expect(boot).toMatchObject({
       model: 'builtin-model',
-      provider: 'OpenCode Go',
+      provider: 'DeepSeek 官方',
       modelReady: false,
     })
     health = (await c.get('health')).json().data
     expect(health).toMatchObject({
       model: 'builtin-model',
-      provider: 'OpenCode Go',
+      provider: 'DeepSeek 官方',
       modelReady: false,
     })
     await api.close()
@@ -998,4 +1001,363 @@ test('provider endpoints: loopback helper accepts the hosts allowed by validatio
     expect(isLoopbackEndpoint(endpoint)).toBe(true)
   expect(isLoopbackEndpoint('https://api.example.com/v1')).toBe(false)
   expect(isLoopbackEndpoint('not a url')).toBe(false)
+})
+
+test('DeepSeek official builtin exposes flash/pro catalog and thinking levels in bootstrap', async () => {
+  const dir = tempDir('ds-catalog')
+  const options: Options = {
+    dir,
+    route: {
+      key: 'ds-secret',
+      model: DEEPSEEK_DEFAULT_MODEL,
+      endpoint: 'http://127.0.0.1:1/v1',
+    },
+    builtinModels: [...DEEPSEEK_MODELS],
+  }
+  let api: Api | undefined
+  try {
+    expect(DEEPSEEK_DEFAULT_MODEL).toBe('deepseek-flash')
+    expect(DEEPSEEK_ENDPOINT).toBe('https://api.deepseek.com/v1')
+    expect([...DEEPSEEK_MODELS]).toEqual(['deepseek-flash', 'deepseek-v4-pro'])
+    api = app(':memory:', options)
+    const c = helpers(api)
+    let boot = (await c.get('bootstrap')).json().data
+    expect(boot).toMatchObject({
+      provider: 'DeepSeek 官方',
+      providerId: 'builtin',
+      model: 'deepseek-flash',
+      modelReady: true,
+    })
+    const builtinChoices = [
+      {
+        id: 'builtin::deepseek-flash',
+        providerId: 'builtin',
+        providerName: 'DeepSeek 官方',
+        model: 'deepseek-flash',
+        label: 'DeepSeek 官方 · deepseek-flash',
+        ready: true,
+        reasoningEfforts: ['off', 'low', 'high', 'max'],
+        defaultReasoningEffort: 'high',
+      },
+      {
+        id: 'builtin::deepseek-v4-pro',
+        providerId: 'builtin',
+        providerName: 'DeepSeek 官方',
+        model: 'deepseek-v4-pro',
+        label: 'DeepSeek 官方 · deepseek-v4-pro',
+        ready: true,
+        reasoningEfforts: ['off', 'low', 'high', 'max'],
+        defaultReasoningEffort: 'high',
+      },
+    ]
+    expect(boot.modelSelections).toEqual(builtinChoices)
+    expect(JSON.stringify(boot)).not.toContain('ds-secret')
+
+    const saved = await c.post('settings/providers', {
+      name: 'My DS Gateway',
+      endpoint: 'http://127.0.0.1:9999/v1',
+      model: 'gateway-deepseek',
+      apiKey: 'gateway-secret',
+    })
+    expect(saved.statusCode).toBe(200)
+    const customId = saved.json().data.activeId
+    boot = (await c.get('bootstrap')).json().data
+    expect(boot).toMatchObject({
+      provider: 'My DS Gateway',
+      providerId: customId,
+      model: 'gateway-deepseek',
+      modelReady: true,
+    })
+    expect(boot.modelSelections).toEqual([
+      ...builtinChoices,
+      {
+        id: customId + '::gateway-deepseek',
+        providerId: customId,
+        providerName: 'My DS Gateway',
+        model: 'gateway-deepseek',
+        label: 'My DS Gateway · gateway-deepseek',
+        ready: true,
+        reasoningEfforts: [],
+      },
+    ])
+    expect(JSON.stringify(boot)).not.toContain('gateway-secret')
+
+    const created = await api.inject({
+      method: 'POST',
+      url: '/api/v1/sessions',
+      headers: {
+        ...LOCAL,
+        'idempotency-key': 'ds-catalog-session-1',
+        'x-fpe-action': 'user',
+      },
+      payload: { projectId: 'prj13', mode: 'chat' },
+    })
+    expect(created.statusCode).toBe(201)
+    const sid = created.json().data.id
+    const current = await c.get('sessions/' + sid + '/model')
+    expect(current.statusCode).toBe(200)
+    expect(current.json().data).toEqual({
+      providerId: customId,
+      model: 'gateway-deepseek',
+    })
+  } finally {
+    if (api) await api.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
+
+test('runtime routing: DeepSeek model + thinking depth are per-session and switch safely', async () => {
+  const dir = tempDir('ds-reasoning-route')
+  const options: Options = {
+    dir,
+    route: {
+      key: 'ds-key',
+      model: DEEPSEEK_DEFAULT_MODEL,
+      endpoint: 'http://127.0.0.1:1/v1',
+    },
+    builtinModels: [...DEEPSEEK_MODELS],
+  }
+  const db = openDatabase(':memory:')
+  let live: ReturnType<typeof liveService> | undefined
+  try {
+    live = liveService(db, options, () => {})
+    const sid = live.create('prj13', 'chat')
+    expect(live.sessionModel(sid)).toEqual({
+      providerId: 'builtin',
+      model: 'deepseek-flash',
+      reasoningEffort: 'high',
+    })
+    const rows = () =>
+      (
+        db
+          .prepare(
+            'SELECT epoch,state,route_json,profile_sha FROM runtime_segments WHERE session_id=? ORDER BY epoch',
+          )
+          .all(sid) as any[]
+      ).map((row) => ({ ...row, route: JSON.parse(row.route_json) }))
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0].route).toMatchObject({
+      providerId: 'builtin',
+      model: 'deepseek-flash',
+      reasoningEffort: 'high',
+    })
+    const session = () =>
+      db
+        .prepare(
+          'SELECT id,project_id AS projectId,mode,title,updated_at AS updatedAt FROM sessions WHERE id=?',
+        )
+        .get(sid) as Session
+    const finish = () => {
+      db.prepare(
+        "UPDATE runtime_segments SET state='finished' WHERE session_id=?",
+      ).run(sid)
+      db.prepare("UPDATE turns SET status='finished' WHERE session_id=?").run(
+        sid,
+      )
+    }
+    const thrown = (fn: () => unknown) => {
+      try {
+        fn()
+      } catch (error) {
+        return error as WorkspaceError
+      }
+      return undefined
+    }
+
+    live.begin(session(), 'pro max', {
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'max',
+    })
+    expect(live.sessionModel(sid)).toEqual({
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'max',
+    })
+    let list = rows()
+    expect(list).toHaveLength(1)
+    expect(list[0]).toMatchObject({ epoch: 1, state: 'running' })
+    expect(list[0].route).toMatchObject({
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'max',
+    })
+    expect(list[0].route.branch).toBeTruthy()
+    expect(JSON.stringify(list[0].route)).not.toContain('ds-key')
+    finish()
+
+    // Changing only the thinking depth also starts a fresh branch/profile.
+    live.begin(session(), 'pro low', {
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'low',
+    })
+    expect(live.sessionModel(sid)).toEqual({
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'low',
+    })
+    list = rows()
+    expect(list).toHaveLength(2)
+    expect(list[1].route).toMatchObject({
+      providerId: 'builtin',
+      model: 'deepseek-v4-pro',
+      reasoningEffort: 'low',
+    })
+    expect(list[1].route.branch).not.toBe(list[0].route.branch)
+    finish()
+
+    const unsupported = thrown(() =>
+      live!.begin(session(), 'bad depth', {
+        providerId: 'builtin',
+        model: 'deepseek-v4-pro',
+        reasoningEffort: 'medium' as any,
+      }),
+    )
+    expect(unsupported).toBeInstanceOf(WorkspaceError)
+    expect(unsupported!.statusCode).toBe(400)
+    const unknown = thrown(() =>
+      live!.begin(session(), 'unknown model', {
+        providerId: 'builtin',
+        model: 'missing-model',
+        reasoningEffort: 'high',
+      }),
+    )
+    expect(unknown).toBeInstanceOf(WorkspaceError)
+    expect(unknown!.statusCode).toBe(409)
+    expect(live.sessionModel(sid).model).toBe('deepseek-v4-pro')
+
+    const custom = saveProvider(db, options, {
+      name: 'Gateway',
+      endpoint: 'http://127.0.0.1:9021/v1',
+      model: 'custom-model',
+      apiKey: 'gateway-key',
+    })
+    const customId = custom.activeId
+    const customEffort = thrown(() =>
+      live!.begin(session(), 'custom with depth', {
+        providerId: customId,
+        model: 'custom-model',
+        reasoningEffort: 'low',
+      }),
+    )
+    expect(customEffort).toBeInstanceOf(WorkspaceError)
+    expect(customEffort!.statusCode).toBe(400)
+    expect(customEffort!.message).toContain('不支持调整思考深度')
+
+    live.begin(session(), 'custom default', {
+      providerId: customId,
+      model: 'custom-model',
+    })
+    expect(live.sessionModel(sid)).toEqual({
+      providerId: customId,
+      model: 'custom-model',
+    })
+    list = rows()
+    expect(list.at(-1)!.route.providerId).toBe(customId)
+    expect(list.at(-1)!.route.reasoningEffort).toBeUndefined()
+  } finally {
+    if (live) await live.close()
+    db.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  }
+})
+
+test('DeepSeek official API key can be saved locally, kept private, cleared and survives restart', async () => {
+  const dir = tempDir('ds-builtin-key')
+  const dbPath = join(dir, 'workbench.sqlite')
+  const options: Options = {
+    dir,
+    route: {
+      key: '',
+      model: DEEPSEEK_DEFAULT_MODEL,
+      endpoint: 'http://127.0.0.1:1/v1',
+    },
+    builtinModels: [...DEEPSEEK_MODELS],
+  }
+  let api: Api | undefined
+  try {
+    api = app(dbPath, options)
+    let c = helpers(api)
+    let boot = (await c.get('bootstrap')).json().data
+    expect(boot).toMatchObject({
+      provider: 'DeepSeek 官方',
+      providerId: 'builtin',
+      modelReady: false,
+    })
+    expect(
+      boot.modelSelections.every((item: any) => item.ready === false),
+    ).toBe(true)
+    let res = await c.post('settings/builtin-key', {
+      apiKey: 'sk-builtin-secret',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.body).not.toContain('sk-builtin-secret')
+    expect(res.json().data).toMatchObject({
+      activeId: 'builtin',
+      providers: [
+        {
+          id: 'builtin',
+          name: 'DeepSeek 官方',
+          hasKey: true,
+          ready: true,
+          active: true,
+        },
+      ],
+    })
+    boot = (await c.get('bootstrap')).json().data
+    expect(boot).toMatchObject({
+      provider: 'DeepSeek 官方',
+      providerId: 'builtin',
+      model: 'deepseek-flash',
+      modelReady: true,
+    })
+    expect(
+      boot.modelSelections.every(
+        (item: any) =>
+          item.ready === true && item.defaultReasoningEffort === 'high',
+      ),
+    ).toBe(true)
+    expect(JSON.stringify(boot)).not.toContain('sk-builtin-secret')
+
+    let raw = openDatabase(dbPath)
+    try {
+      const row = raw
+        .prepare("SELECT value_json FROM settings WHERE key='model.providers'")
+        .get() as any
+      expect(JSON.parse(row.value_json).builtinApiKey).toBe('sk-builtin-secret')
+      expect(JSON.parse(row.value_json).providers).toEqual([])
+    } finally {
+      raw.close()
+    }
+
+    // Blank input keeps the existing key; explicit empty string clears it.
+    res = await c.post('settings/builtin-key', {})
+    expect(res.statusCode).toBe(200)
+    expect(res.json().data.providers[0].hasKey).toBe(true)
+    res = await c.post('settings/builtin-key', { apiKey: '' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().data.providers[0].hasKey).toBe(false)
+    expect((await c.get('bootstrap')).json().data.modelReady).toBe(false)
+    res = await c.post('settings/builtin-key', { apiKey: 'sk-restart-secret' })
+    expect(res.statusCode).toBe(200)
+
+    await api.close()
+    api = undefined
+    api = app(dbPath, options)
+    c = helpers(api)
+    res = await c.get('settings')
+    expect(res.statusCode).toBe(200)
+    expect(res.body).not.toContain('sk-restart-secret')
+    expect(res.json().data.providers[0]).toMatchObject({
+      id: 'builtin',
+      hasKey: true,
+      ready: true,
+      active: true,
+    })
+    expect(res.json().data.activeId).toBe('builtin')
+  } finally {
+    if (api) await api.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+  }
 })

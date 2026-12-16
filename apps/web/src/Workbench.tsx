@@ -10,7 +10,9 @@ import {
   Plus,
   ArrowUpRight,
   GitCompare,
+  Terminal,
 } from 'lucide-react'
+import { RagPanel } from './RagPanel.tsx'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 type Props = {
   fromAnswer: boolean
@@ -37,6 +39,7 @@ export const workbenchSections = [
   ['AMD 文档', Search],
   ['技能', ShieldCheck],
   ['回归', GitCompare],
+  ['终端', Terminal],
 ] as const
 const labels: Record<string, string> = {
   diag: '约束诊断',
@@ -1045,6 +1048,7 @@ export function Workbench({
                   <p>{c.text}</p>
                 </div>
               ))}
+              <RagPanel request={request} mock={false} active={live} />
             </>
           )}
           {section === '技能' &&

@@ -81,6 +81,7 @@ type Input = {
   mode: 'chat' | 'build'
   sessionId: string
   route: Route
+  reasoningEffort?: string
   text: string
   snapshot?: string
   signal: AbortSignal
@@ -169,6 +170,7 @@ export async function runTurn(i: Input) {
       if ((await once(init, 'close'))[0] !== 0) throw Error('init')
     }
     const model = route.model
+    const reasoning = i.reasoningEffort !== undefined
     const config = [
       {
         id: 'llm-pi-ai',
@@ -178,12 +180,43 @@ export async function runTurn(i: Input) {
               apiKeyEnv: 'FPE_TOKEN',
               api: 'openai-completions',
               baseURL: proxy.url,
-              models: [{ id: model, name: model, contextWindow: 1000000 }],
+              ...(reasoning
+                ? {
+                    compat: {
+                      thinkingFormat: 'deepseek',
+                      supportsReasoningEffort: true,
+                    },
+                  }
+                : {}),
+              models: [
+                {
+                  id: model,
+                  name: model,
+                  contextWindow: 1000000,
+                  ...(reasoning
+                    ? {
+                        reasoningEfforts: {
+                          off: null,
+                          low: 'low',
+                          high: 'high',
+                          max: 'max',
+                        },
+                      }
+                    : {}),
+                },
+              ],
             },
           },
         },
       },
-      { id: 'agent-default-model', config: { provider: 'fpe', model } },
+      {
+        id: 'agent-default-model',
+        config: {
+          provider: 'fpe',
+          model,
+          ...(reasoning ? { reasoningEffort: i.reasoningEffort } : {}),
+        },
+      },
       { id: 'agent-preset-registry', config: { default: preset } },
       {
         insert: [
@@ -364,7 +397,9 @@ export async function runTurn(i: Input) {
       cwd,
       provider: 'fpe',
       model,
-      maxTokens: 4096,
+      ...(reasoning ? { reasoningEffort: i.reasoningEffort } : {}),
+      maxTokens:
+        i.reasoningEffort && i.reasoningEffort !== 'off' ? 16384 : 4096,
       approvalRequests: true,
       capabilities: { userQuestions: true },
     })

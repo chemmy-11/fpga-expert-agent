@@ -5,7 +5,7 @@
 ## 启动和边界
 
 - 项目根目录运行 `./Start-DSH.ps1`，默认端口 4181。模拟入口 `./Start-Mock.ps1` 使用 4180 和独立数据库。启动说明见 [README](../README.md)。
-- Go 入口使用 DeepSeek V4.1 Flash 1017 对应的模型 ID `deepseek-v4.1-flash`。密钥由终端或进程环境变量提供。工作台主进程持有供应商凭据，SDK 只收到本轮本机转发令牌。浏览器不提供读取密钥或修改目的地址的接口。
+- Go 入口使用 DeepSeek V4.1 Flash 1017 对应的模型 ID `deepseek-v4.1-flash`。密钥由设置中保存的自定义供应商凭据或进程环境变量提供。工作台主进程持有供应商凭据，SDK 只收到本轮本机转发令牌。浏览器不提供读取密钥或修改目的地址的接口。
 - 真实对话发送给 OpenCode Go。新会话默认不附加工程。勾选时服务端重新读取预览对应工程，校验 SHA-256 后固定该段快照。会话后续请求和只读工具使用同一快照。已有会话不能撤回对方收到的历史。
 - 请保护数据目录。SQLite、DSH 记录、配置文件及换模候选目录可能包含用户输入、模型输出和工程摘要。当前只支持单用户本机使用，未实现系统凭据库和完整 ACL 管理。
 
@@ -39,9 +39,20 @@
 
 v1.0.1 新增设置入口与自定义 OpenAI Chat Completions 兼容供应商，前文“浏览器不提供修改目的地址的接口”“没有任意供应商设置页”的描述随之被取代。下面只记录本版的新增边界，不重写早期验收记录。
 
-- 内置供应商仍是 OpenCode Go；OpenCode Go 密钥可从终端提示或 `OPENCODE_GO_API_KEY` 获得，也可留空后在左下角“设置”中添加自定义供应商。非交互启动没有密钥时不再退出。离线启动继续关闭模型，设置可以保存并在下一次正常启动后生效。
+- **v1.1.1 起**：启动不再要求输入 API Key，也不在终端提示或阻塞等待。内置供应商已改为 **DeepSeek 官方**（见下节补记）；用户也可以在左下角“设置 → 模型供应商”中添加并启用自定义供应商。凭据保存在本机数据库，后续启动继续生效。离线启动继续关闭模型；`apps/server/src/dsh.ts` 中旧的启动读密钥代码已删除。
 - 设置 API 只返回 `hasKey`，不返回 API Key；密钥写入本机应用数据库的 `settings` 表（`model.providers`），当前**未额外加密**，不进入浏览器存储、URL 或日志。界面与测试都不得回显密钥。
 - 当前供应商用于**新建会话**：`live.create` 将 `providerId` 写入会话的路由快照；`begin()` 先按会话 `providerId` 解析，旧会话则按原模型与地址回退。显式 `question.model` 的旧路由行为保留。已有会话保持原供应商，不做跨供应商历史迁移，非回环端点之间的历史迁移仍被禁止。
 - 自定义地址仅接受 http/https；除回环地址外必须使用 https，拒绝账号密码、查询参数、片段与 `/chat/completions` 后缀。设置、回复与路由失败的错误信息不打印密钥。
 - 新增设置 API、运行时路由与目录选择接口的测试；本轮结果见 [v1.0.1 更新与验证记录](v1.0.1.md)。
 
+## v1.1.1 补记：DeepSeek 官方内置、模型与思考深度
+
+前文“Go 入口使用 `deepseek-v4.1-flash` / 对话发送给 OpenCode Go / 生产仅启用一个 Go 路由”等描述是 v1.0 阶段的历史实现；自 v1.1.1 起内置路由改由以下规则取代，历史验证记录不回改。
+
+- **内置供应商**：`BUILTIN_PROVIDER_NAME = 'DeepSeek 官方'`，默认 endpoint 为 `https://api.deepseek.com/v1`，默认模型 `deepseek-flash`，第二个可选模型 `deepseek-v4-pro`。`apps/server/src/dsh.ts` 只读取 `DEEPSEEK_API_KEY`（不再读取或删除 `OPENCODE_GO_API_KEY`），并为真实工作台传入 `builtinModels: [...DEEPSEEK_MODELS]`。
+- **密钥来源与优先级**：设置页“模型供应商”的内置 DeepSeek 官方卡片可设置、替换或清除本机保存的 Key（`POST /api/v1/settings/builtin-key`，存入 `settings` 表 `model.providers` 的 `builtinApiKey` 字段）；本机保存的非空 Key 优先于进程环境变量 `DEEPSEEK_API_KEY`，清除后回退到环境变量。两者均未配置时内置供应商 `ready=false`，不阻塞启动；错误信息不包含 Key，设置与 bootstrap 接口只返回 `hasKey`。本机存储目前未额外加密，与自定义供应商一致。
+- **模型目录与档位**：启动提供 `builtinModels` 时，bootstrap/health 的快照含 `modelSelections`：内置两个模型的 `ready` 与可用的 `reasoningEfforts = ['off','low','high','max']`（默认 `high`），每个自定义供应商一个 `ready=true`、`reasoningEfforts=[]` 的选项。未提供 `builtinModels` 的旧/测试入口保持单模型兼容。
+- **每会话选择**：`POST /api/v1/turns` 新增可选 `providerId`、`reasoningEffort`（`question` 契约），`GET /api/v1/sessions/:sid/model` 返回该会话最新模型、供应商与思考档位。`live.begin` 先按显式 `providerId + model` 解析路由，再兼容仅传 `model` 的旧调用；模型、供应商或 `reasoningEffort` 任一变化都会开启新的运行分支并保留历史，仅当旧段已结束或新会话未开始时允许切换。新会话在官方供应商可用且支持思考时默认记录 `reasoningEffort='high'`。自定义供应商收到 `reasoningEffort` 会返回 400“所选模型不支持调整思考深度”。
+- **思考深度下发**：`packages/runtime/src/index.ts` 仅在调用方给出 `reasoningEffort` 时向 `llm-pi-ai` 的模型配置加入 `compat: { thinkingFormat: 'deepseek', supportsReasoningEffort: true }` 与 `reasoningEfforts: { off: null, low: 'low', high: 'high', max: 'max' }`，并把档位传给 DSH `initialize`。回环上游单测验证 `max`/`low` 会发送 `thinking: { type: 'enabled' }` 与对应 `reasoning_effort`，`off` 发送 `thinking: { type: 'disabled' }` 且不带 `reasoning_effort`；未传档位的既有路径保持不变。`maxTokens` 在开启思考时初始化为 16384、否则 4096，不改变工具边界。
+- **端点安全**：内置端点固定为官方 HTTPS 地址；自定义供应商仍受回环/HTTPS 校验与“已有会话不迁移到新非回环端点”的保护。切回内置官方或同一端点上的模型/档位切换，沿用原有分支与 profile 指纹校验。
+- **测试**：`tests/unit/settings.test.ts` 覆盖官方目录、bootstrap 隐私、会话切换与非法档位；`tests/unit/runtime.test.ts` 覆盖真实 DSH/pi-ai 到本机回环上游的思考字段；`tests/e2e/v111.spec.ts` 覆盖设置页保存 Key、模型/档位下拉与请求字段、新会话默认值及终端计算样式。结果见 [v1.1.1 更新与验证记录](v1.1.1.md)。

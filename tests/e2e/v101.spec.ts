@@ -131,7 +131,7 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
       .getByRole('button', { name: '模型供应商', exact: true })
       .click()
     await expect(
-      page.getByText('OpenCode Go', { exact: true }).first(),
+      page.getByText('DeepSeek 官方', { exact: true }).first(),
     ).toBeVisible()
     await page.getByRole('button', { name: '添加供应商', exact: true }).click()
     await page.getByLabel('供应商名称').fill('测试本地')
@@ -162,7 +162,9 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
       { timeout: 35000 },
     )
     expect(JSON.parse(providerBody).model).toBe('custom-model')
-    await expect(page.locator('.bar span')).toContainText('测试本地')
+    await expect(
+      page.getByLabel('选择模型').locator('option:checked'),
+    ).toContainText('测试本地')
     await page.screenshot({
       path: info.outputPath('custom-provider-chat.png'),
     })
@@ -184,7 +186,9 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
 
     // Reload: provider selection persists and the dock width is restored.
     await page.reload()
-    await expect(page.locator('.bar span')).toContainText('测试本地')
+    await expect(
+      page.getByLabel('选择模型').locator('option:checked'),
+    ).toContainText('测试本地')
     await page.getByRole('button', { name: '设置', exact: true }).click()
     await page.getByRole('dialog').waitFor()
     await page

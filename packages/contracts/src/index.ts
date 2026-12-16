@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 export const id = z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/)
 export const mode = z.enum(['chat', 'build'])
+export const reasoningEffort = z.enum(['off', 'low', 'high', 'max'])
+export type ReasoningEffort = z.infer<typeof reasoningEffort>
 export const createSession = z.strictObject({
   projectId: id,
   mode,
@@ -79,6 +81,8 @@ export const question = z.strictObject({
   text: z.string().trim().min(1).max(4000),
   context: contextPlan.optional(),
   model: z.string().min(1).max(120).optional(),
+  providerId: z.string().min(1).max(80).optional(),
+  reasoningEffort: reasoningEffort.optional(),
 })
 export const providerInput = z.strictObject({
   id: z.string().min(1).max(80).optional(),
@@ -91,6 +95,9 @@ export const providerRemove = z.strictObject({
   id: z.string().min(1).max(80),
 })
 export const providerActive = providerRemove
+export const builtinKeyInput = z.strictObject({
+  apiKey: z.string().max(500).optional(),
+})
 export const modelProvider = z.object({
   id: z.string(),
   name: z.string(),
@@ -106,9 +113,26 @@ export const modelSettings = z.object({
   activeId: z.string(),
   providers: z.array(modelProvider),
 })
+export const modelChoice = z.object({
+  id: z.string(),
+  providerId: z.string(),
+  providerName: z.string(),
+  model: z.string(),
+  label: z.string(),
+  ready: z.boolean(),
+  reasoningEfforts: z.array(reasoningEffort),
+  defaultReasoningEffort: reasoningEffort.optional(),
+})
+export const sessionModel = z.object({
+  providerId: z.string(),
+  model: z.string(),
+  reasoningEffort: reasoningEffort.optional(),
+})
 export type ProviderInput = z.infer<typeof providerInput>
 export type ModelProvider = z.infer<typeof modelProvider>
 export type ModelSettings = z.infer<typeof modelSettings>
+export type ModelChoice = z.infer<typeof modelChoice>
+export type SessionModel = z.infer<typeof sessionModel>
 export const citation = z.object({
   id,
   title: z.string(),
@@ -153,7 +177,9 @@ export const snapshot = z.object({
   mock: z.boolean(),
   model: z.string().optional(),
   provider: z.string().optional(),
+  providerId: z.string().optional(),
   modelReady: z.boolean().optional(),
+  modelSelections: z.array(modelChoice).optional(),
   requests: z.array(pending).optional(),
 })
 export type Snapshot = z.infer<typeof snapshot>
@@ -312,8 +338,11 @@ export const schemas = Object.fromEntries(
     providerInput,
     providerRemove,
     providerActive,
+    builtinKeyInput,
     modelProvider,
     modelSettings,
+    modelChoice,
+    sessionModel,
     discover: z.strictObject({ root: mount.shape.root }),
     source: locationRef.extend({
       start: z.number().int().positive().default(1),

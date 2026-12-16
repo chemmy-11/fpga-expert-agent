@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
 import { z } from 'zod'
 import {
+  builtinKeyInput,
   createSession,
   id,
   providerActive,
@@ -26,8 +27,10 @@ import { liveService, type Options } from './live.ts'
 import { WorkspaceError } from './workspace.ts'
 import {
   modelSettingsView,
+  modelSelections,
   removeProvider,
   resolveActiveProvider,
+  saveBuiltinKey,
   saveProvider,
   setActiveProvider,
 } from './providers.ts'
@@ -127,12 +130,15 @@ export function app(path: string, options?: Options) {
     : undefined
   const modelFields = () => {
     if (!options) return { model: undefined as string | undefined }
-    if (options.offline) return { model: 'offline', modelReady: false }
+    if (options.offline)
+      return { model: 'offline', modelReady: false, modelSelections: [] }
     const active = resolveActiveProvider(db, options)
     return {
       model: active.model,
       provider: active.name,
+      providerId: active.id,
       modelReady: active.ready,
+      modelSelections: modelSelections(db, options),
     }
   }
   const mutate = (
@@ -267,6 +273,12 @@ export function app(path: string, options?: Options) {
       .all(s.id)
     return { data: rows.map((v) => JSON.parse(String(v))) }
   })
+  server.get('/api/v1/sessions/:sid/model', async (req) => {
+    const s = getSession(id.parse((req.params as any).sid))
+    return {
+      data: live ? live.sessionModel(s.id) : { providerId: '', model: '' },
+    }
+  })
   server.post('/api/v1/sessions/:sid/turns', async (req, rep) => {
     const s = getSession(id.parse((req.params as any).sid)),
       data = question.parse(req.body)
@@ -278,7 +290,18 @@ export function app(path: string, options?: Options) {
       data,
       () =>
         live
-          ? live.begin(s, data.text, data.model, data.context)
+          ? live.begin(
+              s,
+              data.text,
+              data.providerId || data.reasoningEffort !== undefined
+                ? {
+                    providerId: data.providerId,
+                    model: data.model,
+                    reasoningEffort: data.reasoningEffort,
+                  }
+                : data.model,
+              data.context,
+            )
           : { id: turn(db, s.id, s.projectId, data.text), sessionId: s.id },
       'turn.message',
     )
@@ -314,6 +337,10 @@ export function app(path: string, options?: Options) {
     server.post('/api/v1/settings/providers/remove', async (req) => {
       const data = providerRemove.parse(req.body)
       return { data: removeProvider(db, options!, data.id) }
+    })
+    server.post('/api/v1/settings/builtin-key', async (req) => {
+      const data = builtinKeyInput.parse(req.body)
+      return { data: saveBuiltinKey(db, options!, data) }
     })
     server.post('/api/v1/settings/active', async (req) => {
       const data = providerActive.parse(req.body)

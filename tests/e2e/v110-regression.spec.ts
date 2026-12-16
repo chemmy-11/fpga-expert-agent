@@ -4,8 +4,6 @@ import {
   type Page,
   type APIRequestContext,
 } from '@playwright/test'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -69,75 +67,11 @@ async function addCandidate(page: Page, runId: string, label: string) {
   return card
 }
 
-test('v1.1.0: baseline freeze, candidates, evidence, matrix and local RAG', async ({
+test('v1.1.0: baseline freeze, candidates, evidence and comparison matrix', async ({
   page,
 }, info) => {
   test.setTimeout(120000)
   const { dir, root, data, dbPath } = fixture()
-
-  // A local-only AMD MCP stub on the fixed loopback endpoint (127.0.0.1:8080).
-  // No request leaves the machine.
-  const mcp = createServer(async (req, res) => {
-    let raw = ''
-    req.setEncoding('utf8')
-    for await (const block of req) raw += block
-    if (!raw) {
-      res.writeHead(202, { 'content-type': 'application/json' })
-      res.end()
-      return
-    }
-    const message = JSON.parse(raw)
-    if (message.method === 'notifications/initialized') {
-      res.writeHead(202, { 'content-type': 'application/json' })
-      res.end()
-      return
-    }
-    let result: any
-    if (message.method === 'initialize')
-      result = {
-        protocolVersion: '2025-06-18',
-        capabilities: { tools: {} },
-        serverInfo: { name: 'v110-local-stub', version: '1' },
-      }
-    else if (message.method === 'tools/list')
-      result = {
-        tools: [
-          {
-            name: 'vivado_doc_search',
-            description: 'local test stub',
-            inputSchema: {
-              type: 'object',
-              properties: {
-                query: { type: 'string' },
-                limit: { type: 'integer' },
-                alpha: { type: 'number' },
-                version: { type: 'array', items: { type: 'string' } },
-              },
-            },
-          },
-        ],
-      }
-    else if (message.method === 'tools/call') {
-      const query = String(message.params?.arguments?.query ?? 'query')
-      result = {
-        content: [
-          {
-            type: 'text',
-            text:
-              'DOC #v110-1\nversion: 2023.1\nurl: https://docs.amd.com/r/2023.1-English/ug835-vivado-tcl-commands/' +
-              encodeURIComponent(query) +
-              '\n' +
-              query +
-              ' 本地模拟精确命中',
-          },
-        ],
-      }
-    }
-    res.writeHead(200, { 'content-type': 'application/json' })
-    res.end(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }))
-  })
-  mcp.listen(8080, '127.0.0.1')
-  await once(mcp, 'listening')
 
   const api = app(dbPath, {
     dir: data,
@@ -294,7 +228,7 @@ test('v1.1.0: baseline freeze, candidates, evidence, matrix and local RAG', asyn
       page.getByRole('tab', { name: '开始', exact: true }),
     ).toBeVisible()
     const startItems = page.locator('aside.right-side .start-item')
-    await expect(startItems).toHaveCount(7)
+    await expect(startItems).toHaveCount(8)
     await expect(
       page.locator('aside.right-side .start-item[aria-label="回归"]'),
     ).toHaveCount(1)
@@ -458,36 +392,16 @@ test('v1.1.0: baseline freeze, candidates, evidence, matrix and local RAG', asyn
       path: info.outputPath('v110-regression-matrix-dark.png'),
     })
 
-    // Return to the list; the saved regression survives and RAG evaluates the
-    // local loopback stub endpoint (no external network).
+    // Return to the list; the saved regression survives. RAG now lives in AMD 文档.
     await panel.getByRole('button', { name: '返回列表', exact: true }).click()
     await expect(panel.getByRole('heading', { name: '回归列表' })).toBeVisible()
     await expect(panel.locator('.regression-list')).toContainText(
       '基线任务 回归',
     )
     await expect(panel.locator('.regression-list')).toContainText('候选 3 个')
-    const ragResult = panel.locator('.regression-rag-result')
-    await expect(ragResult).toHaveCount(0)
-    await panel
-      .getByRole('button', { name: '运行本地 AMD RAG 评测', exact: true })
-      .click()
-    await expect(ragResult).toContainText('最新评测结果', { timeout: 20000 })
-    await expect(ragResult).toContainText('数据集 amd-local-rag-v1')
-    await expect(ragResult).toContainText('resources')
     await expect(
-      panel.getByRole('region', {
-        name: '本地 AMD RAG 逐项结果（可横向滚动）',
-      }),
-    ).toBeVisible()
-    await expect(panel.locator('.regression-rag-table tbody tr')).toHaveCount(
-      10,
-    )
-    await expect(
-      panel.locator('.regression-rag-table tr[data-case-state="hit"]'),
-    ).toHaveCount(10)
-    await page.screenshot({
-      path: info.outputPath('v110-regression-rag-dark.png'),
-    })
+      panel.getByRole('heading', { name: '本地 AMD RAG 评测' }),
+    ).toHaveCount(0)
 
     // A task's "view job" entry must focus that exact job, including when the
     // jobs tab already exists with a different selection. Seed the two real
@@ -561,8 +475,6 @@ test('v1.1.0: baseline freeze, candidates, evidence, matrix and local RAG', asyn
   } finally {
     await page.close()
     await api.close()
-    mcp.close()
-    mcp.closeAllConnections?.()
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   }
 })
