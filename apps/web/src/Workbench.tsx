@@ -1068,6 +1068,12 @@ export function Workbench({
                       <pre>{i.files.join('\n')}</pre>
                     </details>
                   )}
+                  {i.content && (
+                    <details open>
+                      <summary>{i.description || '本机行动手册'}</summary>
+                      <pre>{i.content}</pre>
+                    </details>
+                  )}
                 </div>
               ))}
         </div>

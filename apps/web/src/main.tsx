@@ -29,6 +29,10 @@ import {
   Settings as SettingsIcon,
   GripVertical,
   Compass,
+  BookOpen,
+  Sparkles,
+  Wrench,
+  FileText,
 } from 'lucide-react'
 import {
   snapshot,
@@ -39,6 +43,7 @@ import {
   type Citation,
   type ModelChoice,
   type ReasoningEffort,
+  type ToolTrace,
 } from '../../../packages/contracts/src/index.ts'
 import './style.css'
 import './sidebar.css'
@@ -65,6 +70,184 @@ const effortLabels: Record<ReasoningEffort, string> = {
   low: '低',
   high: '高',
   max: '最高',
+}
+type ToolDisplay = {
+  title: string
+  subtitle: string
+  icon: typeof Cpu
+}
+const toolDisplays: Record<string, ToolDisplay> = {
+  mcp__expert_kb__amd_doc_search: {
+    title: '本地 AMD 文档 RAG',
+    subtitle: '官方文档依据 · 本机 127.0.0.1:8080',
+    icon: BookOpen,
+  },
+  mcp__expert_kb__kb_search: {
+    title: '工程知识库',
+    subtitle: '团队规范与历史资料 · 仅外发允许片段',
+    icon: FileText,
+  },
+  mcp__expert_kb__skill_list: {
+    title: '专属技能',
+    subtitle: '当前生效技能清单',
+    icon: Sparkles,
+  },
+  mcp__expert_kb__skill_read: {
+    title: '专属技能',
+    subtitle: '读取本地适配约束与行动手册',
+    icon: Sparkles,
+  },
+  mcp__expert_vivado__parse_xpr: {
+    title: 'Vivado MCP · parse_xpr',
+    subtitle: '离线只读解析 · 不启动 Vivado',
+    icon: Wrench,
+  },
+  mcp__expert_vivado__xdc_lint: {
+    title: 'Vivado MCP · xdc_lint',
+    subtitle: 'XDC 静态检查 · 不修改约束',
+    icon: Wrench,
+  },
+  mcp__expert_project__project_get: {
+    title: '工程快照',
+    subtitle: '读取本轮附加的 XPR 元数据',
+    icon: FileCode2,
+  },
+}
+const traceStatusLabels: Record<ToolTrace['status'], string> = {
+  approval: '等待授权',
+  approved: '已授权',
+  running: '执行中',
+  error: '执行失败',
+  rejected: '已拒绝',
+  done: '已完成',
+}
+function toolDisplay(name: string): ToolDisplay {
+  return (
+    toolDisplays[name] ?? {
+      title: name.replace(/^mcp__/, '').replaceAll('_', ' '),
+      subtitle: '受控本机工具',
+      icon: Wrench,
+    }
+  )
+}
+function toolArgumentText(tool: string, args?: Record<string, unknown>) {
+  if (!args || !Object.keys(args).length) return '无参数 · 只读'
+  const value = (key: string) =>
+    typeof args[key] === 'string'
+      ? (args[key] as string)
+      : JSON.stringify(args[key])
+  if (tool === 'mcp__expert_kb__amd_doc_search')
+    return '公开术语  ' + value('term')
+  if (tool === 'mcp__expert_kb__kb_search') return '查询  ' + value('query')
+  if (tool === 'mcp__expert_kb__skill_read') return '技能  ' + value('name')
+  return JSON.stringify(args)
+}
+function ToolTraceDetail({ trace }: { trace: ToolTrace }) {
+  const detail = trace.detail as any
+  if (!detail) return null
+  if (detail.kind === 'rag' && Array.isArray(detail.cards)) {
+    return detail.cards.length ? (
+      <div className="tool-trace-detail">
+        {detail.cards.slice(0, 2).map((card: any, index: number) => (
+          <div className="tool-evidence" key={index}>
+            <div className="tool-evidence-meta">
+              <span
+                className={
+                  'tool-chip ' +
+                  (card.exact ? 'tool-chip-ok' : 'tool-chip-warn')
+                }
+              >
+                {card.exact ? '2023.1 精确匹配' : '版本待核对'}
+              </span>
+              <span className="tool-evidence-version">
+                {card.label ? card.label + ' · ' : ''}
+                {card.versions ?? '版本未知'}
+              </span>
+            </div>
+            {card.title && (
+              <div className="tool-evidence-title">{card.title}</div>
+            )}
+            <p>{card.excerpt}</p>
+          </div>
+        ))}
+      </div>
+    ) : null
+  }
+  if (detail.kind === 'kb' && Array.isArray(detail.hits)) {
+    return detail.hits.length ? (
+      <div className="tool-trace-detail">
+        {detail.hits.slice(0, 2).map((hit: any, index: number) => (
+          <div className="tool-evidence" key={index}>
+            <div className="tool-evidence-meta">
+              <span className="tool-evidence-source">
+                {hit.title} · {hit.locator}
+              </span>
+            </div>
+            <p>{hit.excerpt}</p>
+          </div>
+        ))}
+      </div>
+    ) : null
+  }
+  if (detail.kind === 'skill') {
+    return (
+      <div className="tool-trace-detail">
+        <div className="tool-evidence">
+          <div className="tool-evidence-meta">
+            <span className="tool-chip tool-chip-info">
+              {detail.custom ? '本机原创 · 只读' : 'Ross 适配 · 只读'}
+            </span>
+            <span className="tool-evidence-version">{detail.name}</span>
+          </div>
+          {detail.excerpt && <p>{detail.excerpt}</p>}
+        </div>
+      </div>
+    )
+  }
+  if (detail.kind === 'mcp' && detail.output) {
+    return (
+      <div className="tool-trace-detail">
+        <pre className="tool-mcp-output">
+          {String(detail.output).slice(0, 900)}
+        </pre>
+      </div>
+    )
+  }
+  if (detail.kind === 'project' && detail.excerpt) {
+    return (
+      <div className="tool-trace-detail">
+        <div className="tool-evidence">
+          <p>{String(detail.excerpt).slice(0, 200)}</p>
+        </div>
+      </div>
+    )
+  }
+  return null
+}
+function ToolApprovalCard({
+  tool,
+  args,
+}: {
+  tool: string
+  args?: Record<string, unknown>
+}) {
+  const info = toolDisplay(tool)
+  const Icon = info.icon
+  return (
+    <div className="approval-tool">
+      <div className="approval-tool-title">
+        <span className="tool-trace-icon">
+          <Icon size={15} aria-hidden="true" />
+        </span>
+        <strong>允许本次只读工具调用？</strong>
+      </div>
+      <div className="approval-tool-meta">
+        <span>{info.title}</span>
+        <code>{toolArgumentText(tool, args)}</code>
+      </div>
+      <p>仅授权这一次调用；结果会作为受控数据返回模型，不会写入工程。</p>
+    </div>
+  )
 }
 type ModelPick = {
   providerId: string
@@ -935,6 +1118,50 @@ function App() {
                       FPGA Expert
                     </strong>
                   )}
+                  {m.tools && m.tools.length > 0 && (
+                    <div className="tool-traces" aria-label="专家工具调用轨迹">
+                      {m.tools.map((trace) => {
+                        const info = toolDisplay(trace.tool)
+                        const Icon = info.icon
+                        return (
+                          <div
+                            key={trace.id}
+                            className={'tool-trace tool-trace-' + trace.status}
+                            data-tool={trace.tool}
+                            data-status={trace.status}
+                          >
+                            <div className="tool-trace-head">
+                              <span className="tool-trace-icon">
+                                <Icon size={15} aria-hidden="true" />
+                              </span>
+                              <div className="tool-trace-title">
+                                <strong>{info.title}</strong>
+                                <span>{info.subtitle}</span>
+                              </div>
+                              <span className="tool-trace-state">
+                                {traceStatusLabels[trace.status]}
+                              </span>
+                            </div>
+                            <div className="tool-trace-args">
+                              {toolArgumentText(trace.tool, trace.args)}
+                            </div>
+                            {trace.summary && (
+                              <div className="tool-trace-summary">
+                                {trace.status === 'running' && (
+                                  <span
+                                    className="tool-trace-spinner"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {trace.summary}
+                              </div>
+                            )}
+                            <ToolTraceDetail trace={trace} />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
                   <div>
                     {m.text.split(/(\[REF:[^\]\n]+\])/g).map((s, j) => {
                       const r = m.refs?.find((f) => '[REF:' + f.id + ']' === s)
@@ -1052,7 +1279,7 @@ function App() {
               }}
             >
               {r.tool ? (
-                <strong>仅本次允许调用 {r.tool}？</strong>
+                <ToolApprovalCard tool={r.tool} args={r.toolArgs} />
               ) : (
                 r.questions?.map((q, n) => (
                   <fieldset key={q.id}>

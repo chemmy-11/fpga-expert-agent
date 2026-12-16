@@ -2,13 +2,18 @@ import type Database from 'better-sqlite3'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { runTurn, verify } from '../../../packages/runtime/src/index.ts'
-import type { Route } from '../../../packages/runtime/src/gateway.ts'
+import {
+  projectTool,
+  type Route,
+} from '../../../packages/runtime/src/gateway.ts'
+import { runExpertTool, type ExpertToolContext } from './expertTools.ts'
 import {
   pending,
   decision,
   type Session,
   type Citation,
   type ReasoningEffort,
+  type ToolTrace,
 } from '../../../packages/contracts/src/index.ts'
 import { hash, now, create, seed } from './mock.ts'
 import { redact } from '../../../packages/runner/src/verify.ts'
@@ -39,6 +44,7 @@ export type Options = {
   routes?: Route[]
   projects?: Record<string, string>
   pickDirectory?: () => Promise<string | null | undefined>
+  toolDeps?: Pick<ExpertToolContext, 'rag' | 'mcp'>
 }
 const conflict = () => {
   throw Object.assign(Error(), { statusCode: 409 })
@@ -68,11 +74,16 @@ export function liveService(
     string,
     { controller: AbortController; job: Promise<void> }
   >()
+  const traceStates = new Map<
+    string,
+    { traces: ToolTrace[]; persist: () => void }
+  >()
   const waits = new Map<
     string,
     {
       sid: string
       requestId: string
+      traceId?: string
       resolve: (answer: any) => void
       payload: ReturnType<typeof pending.parse>
     }
@@ -141,6 +152,18 @@ export function liveService(
       "UPDATE approvals SET state='decided',decision_json=?,decided_at=? WHERE id=? AND state='pending'",
     ).run(JSON.stringify(reply), now(), id)
     waits.delete(id)
+    if (w.traceId) {
+      const state = traceStates.get(w.sid)
+      const trace = state?.traces.find((item) => item.id === w.traceId)
+      if (trace) {
+        trace.status = d.outcome === 'allowed-once' ? 'approved' : 'rejected'
+        trace.summary =
+          trace.status === 'approved'
+            ? '已获本次授权，等待本机工具执行'
+            : '用户未批准本次工具调用'
+        state?.persist()
+      }
+    }
     w.resolve(reply)
     publish('approval.changed', w.sid)
     return { id, sessionId: w.sid }
@@ -308,11 +331,13 @@ export function liveService(
     db.prepare(
       "INSERT INTO turns VALUES(?,?,?,NULL,NULL,?,NULL,'running',?)",
     ).run(tid, sid, epoch, JSON.stringify({ ...manifest, plan: chosen }), time)
+    const traces: ToolTrace[] = []
     const assistant = {
       turnId: tid,
       role: 'assistant',
       text: '',
       streaming: true,
+      tools: traces,
       ref: refs.find((r) => !r.mountId && !r.sourceId),
       refs,
       manifest: {
@@ -340,14 +365,18 @@ export function liveService(
         const controller = new AbortController()
         const { signal } = controller
         let timer: NodeJS.Timeout | undefined
+        const persist = () => {
+          update.run(
+            JSON.stringify({ ...assistant, text: redact(assistant.text) }),
+            tid,
+          )
+          publish('turn.delta', sid)
+        }
+        traceStates.set(sid, { traces, persist })
         const flush = () => {
           timer = undefined
           if (!signal.aborted) {
-            update.run(
-              JSON.stringify({ ...assistant, text: redact(assistant.text) }),
-              tid,
-            )
-            publish('turn.delta', sid)
+            persist()
           }
         }
         const job = runTurn({
@@ -379,14 +408,177 @@ export function liveService(
               timer ??= setTimeout(flush, 100)
             }
           },
+          callTool: async (name, args) => {
+            const traceId = randomUUID()
+            const trace: ToolTrace = {
+              id: traceId,
+              tool: name,
+              ...(Object.keys(args).length ? { args } : {}),
+              status: 'approval',
+              summary: '等待用户逐次授权',
+            }
+            traces.push(trace)
+            const approvalId = randomUUID()
+            const payload = pending.parse({
+              id: approvalId,
+              sessionId: sid,
+              tool: name,
+              ...(Object.keys(args).length ? { toolArgs: args } : {}),
+            })
+            const body = JSON.stringify({
+              payload,
+              rpcId: '',
+              requestId: '',
+              callId: traceId,
+            })
+            db.prepare(
+              'INSERT INTO approvals VALUES(?,?,?,NULL,?,?,?,?,?,NULL,?,?)',
+            ).run(
+              approvalId,
+              sid,
+              epoch,
+              'tool/approval',
+              traceId,
+              hash(body),
+              body,
+              'pending',
+              null,
+              null,
+            )
+            persist()
+            const decision = await new Promise<any>((resolve) => {
+              if (signal.aborted) {
+                resolve({ outcome: 'cancelled' })
+                return
+              }
+              const onAbort = () => closeWaits(sid)
+              signal.addEventListener('abort', onAbort, { once: true })
+              waits.set(approvalId, {
+                sid,
+                requestId: '',
+                traceId,
+                payload,
+                resolve: (value) => {
+                  signal.removeEventListener('abort', onAbort)
+                  resolve(value)
+                },
+              })
+              publish('approval.changed', sid)
+            })
+            if (decision?.outcome !== 'allowed-once') {
+              if (trace.status !== 'rejected') {
+                trace.status = 'rejected'
+                trace.summary =
+                  decision?.outcome === 'cancelled'
+                    ? '已取消本次工具调用'
+                    : '用户未批准本次工具调用'
+                persist()
+              }
+              return {
+                isError: true,
+                content: [
+                  {
+                    type: 'text' as const,
+                    text: '用户未批准或已取消本次只读工具调用，未执行：' + name,
+                  },
+                ],
+              }
+            }
+            trace.status = 'running'
+            trace.summary = '正在本机执行只读工具…'
+            persist()
+            try {
+              const out =
+                name === projectTool
+                  ? assistant.ref?.text
+                    ? {
+                        content: [
+                          {
+                            type: 'text' as const,
+                            text: assistant.ref.text,
+                          },
+                        ],
+                        structuredContent: {
+                          kind: 'project',
+                          summary: '已读取本轮附加的工程快照',
+                          excerpt: redact(assistant.ref.text).slice(0, 240),
+                        },
+                      }
+                    : {
+                        isError: true,
+                        content: [
+                          {
+                            type: 'text' as const,
+                            text: '本轮未附加工程快照；请在输入卡片勾选工程快照后再试。',
+                          },
+                        ],
+                        structuredContent: {
+                          kind: 'project',
+                          summary: '本轮未附加工程快照',
+                          excerpt: '',
+                        },
+                      }
+                  : await runExpertTool(
+                      {
+                        db,
+                        ws,
+                        kb,
+                        dir: opt.dir,
+                        projectId: s.projectId,
+                        mode: s.mode,
+                        ...opt.toolDeps,
+                      },
+                      name,
+                      args,
+                    )
+              const summary = out.structuredContent?.summary
+              trace.status = out.isError ? 'error' : 'done'
+              trace.summary =
+                typeof summary === 'string'
+                  ? summary
+                  : out.isError
+                    ? '工具返回失败'
+                    : '工具调用完成'
+              if (out.structuredContent) trace.detail = out.structuredContent
+              persist()
+              return out
+            } catch (error: any) {
+              trace.status = 'error'
+              trace.summary = '工具执行异常'
+              persist()
+              return {
+                isError: true,
+                content: [
+                  {
+                    type: 'text' as const,
+                    text:
+                      '工具执行异常：' +
+                      redact(String(error?.message ?? error)),
+                  },
+                ],
+              }
+            }
+          },
           cancel: (id) => closeWaits(sid, id),
           request: async (rpcId, method, p, permitted) => {
             const id = randomUUID(),
               tool = method === 'approval/request'
+            const toolArgs =
+              tool &&
+              p.arguments &&
+              typeof p.arguments === 'object' &&
+              !Array.isArray(p.arguments)
+                ? (p.arguments as Record<string, unknown>)
+                : undefined
             const payload = pending.parse({
               id,
               sessionId: sid,
-              ...(tool ? { tool: p.toolName } : { questions: p.questions }),
+              ...(tool
+                ? {
+                    tool: p.toolName,
+                    ...(toolArgs ? { toolArgs } : {}),
+                  }
+                : { questions: p.questions }),
             })
             const fallback = tool
               ? { outcome: 'rejected' }
@@ -416,8 +608,32 @@ export function liveService(
               ok ? null : now(),
             )
             if (!ok) return fallback
+            let traceId: string | undefined
+            if (tool) {
+              const key =
+                typeof p.callId === 'string' && p.callId
+                  ? p.callId
+                  : randomUUID()
+              traceId = key
+              if (!traces.some((item) => item.id === key)) {
+                traces.push({
+                  id: key,
+                  tool: p.toolName,
+                  ...(toolArgs ? { args: toolArgs } : {}),
+                  status: 'approval',
+                  summary: '等待用户逐次授权',
+                })
+                persist()
+              }
+            }
             return new Promise((resolve) => {
-              waits.set(id, { sid, requestId: p.requestId, resolve, payload })
+              waits.set(id, {
+                sid,
+                requestId: p.requestId,
+                ...(traceId ? { traceId } : {}),
+                resolve,
+                payload,
+              })
               publish('approval.changed', sid)
             })
           },
@@ -441,6 +657,19 @@ export function liveService(
           .then((status) => {
             clearTimeout(timer)
             closeWaits(sid)
+            for (const trace of traces) {
+              if (
+                trace.status === 'approval' ||
+                trace.status === 'approved' ||
+                trace.status === 'running'
+              ) {
+                trace.status = status === 'interrupted' ? 'rejected' : 'error'
+                trace.summary =
+                  status === 'interrupted'
+                    ? '回合已停止，工具调用未完成'
+                    : '回合结束时工具调用未完成'
+              }
+            }
             if (status !== 'finished')
               db.prepare(
                 "UPDATE approvals SET state='unconfirmed' WHERE session_id=? AND epoch=? AND state='decided'",
@@ -473,6 +702,7 @@ export function liveService(
                 )
               }
             })()
+            traceStates.delete(sid)
             running.delete(sid)
             publish('turn.finished', sid)
           })

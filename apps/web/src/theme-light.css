@@ -796,3 +796,101 @@
   background: var(--settings-accent-deep);
   border-color: var(--settings-accent);
 }
+
+/* Expert tool traces and authorization cards in light theme */
+:root[data-theme='light'] .tool-trace {
+  background: #f8fbff;
+  border-color: #cdd9ea;
+  color: #26364d;
+  box-shadow: 0 1px 2px #0f172a08;
+}
+:root[data-theme='light'] .assistant .tool-trace strong {
+  color: #142c4c;
+}
+:root[data-theme='light'] .tool-trace-icon {
+  background: #e7f0fc;
+  border-color: #bfd3ec;
+  color: #24529a;
+}
+:root[data-theme='light'] .tool-trace-title span {
+  color: #5f748e;
+}
+:root[data-theme='light'] .tool-trace-state {
+  background: #eef3fa;
+  border-color: #cfdaea;
+  color: #465e7b;
+}
+:root[data-theme='light'] .tool-trace-done .tool-trace-state,
+:root[data-theme='light'] .tool-trace-approved .tool-trace-state {
+  color: #0b6240;
+  border-color: #9dcfb8;
+  background: #e8f6ef;
+}
+:root[data-theme='light'] .tool-trace-running .tool-trace-state,
+:root[data-theme='light'] .tool-trace-approval .tool-trace-state {
+  color: #7a5200;
+  border-color: #dfbf70;
+  background: #fff4d9;
+}
+:root[data-theme='light'] .tool-trace-error .tool-trace-state,
+:root[data-theme='light'] .tool-trace-rejected .tool-trace-state {
+  color: #9f2016;
+  border-color: #e2aaa4;
+  background: #fdebe9;
+}
+:root[data-theme='light'] .tool-trace-args {
+  background: #eef4fc;
+  border-color: #d6e1f0;
+  color: #334b68;
+}
+:root[data-theme='light'] .tool-trace-summary {
+  color: #203954;
+}
+:root[data-theme='light'] .tool-evidence {
+  background: #f1f6fd;
+  border-left-color: #93b3d9;
+}
+:root[data-theme='light'] .tool-evidence p {
+  color: #33475f;
+}
+:root[data-theme='light'] .tool-evidence-title {
+  color: #142c4c;
+}
+:root[data-theme='light'] .tool-evidence-version,
+:root[data-theme='light'] .tool-evidence-source {
+  color: #526a86;
+}
+:root[data-theme='light'] .tool-chip-ok {
+  background: #e8f6ef;
+  color: #0b6240;
+  border-color: #9dcfb8;
+}
+:root[data-theme='light'] .tool-chip-warn {
+  background: #fff4d9;
+  color: #7a5200;
+  border-color: #dfbf70;
+}
+:root[data-theme='light'] .tool-chip-info {
+  background: #e7f0fc;
+  color: #1f4b83;
+  border-color: #b6cdea;
+}
+:root[data-theme='light'] .tool-mcp-output {
+  background: #eef5ff;
+  border-color: #cbd9eb;
+  color: #263b55;
+}
+:root[data-theme='light'] .approval-tool-title {
+  color: #152c4a;
+}
+:root[data-theme='light'] .approval-tool-meta {
+  background: #ffffff;
+  border-color: #cbd8e9;
+  color: #1d3657;
+}
+:root[data-theme='light'] .approval-tool-meta code {
+  color: #3f5d7e;
+}
+:root[data-theme='light'] .approval-tool p {
+  color: #60748c;
+}

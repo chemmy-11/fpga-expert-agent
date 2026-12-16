@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import { readFileSync, existsSync, mkdirSync } from 'node:fs'
+import { readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
@@ -28,6 +28,42 @@ const schema = z.strictObject({
   ),
 })
 const base = fileURLToPath(new URL('../../../skills', import.meta.url))
+export type CustomSkill = {
+  name: string
+  version: string
+  description: string
+  mode: string
+  content: string
+}
+export function customSkills(root = base): CustomSkill[] {
+  const dir = join(root, 'custom')
+  if (!existsSync(dir)) return []
+  const skills: CustomSkill[] = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !/^[a-z0-9][a-z0-9-]{1,79}$/.test(entry.name))
+      continue
+    const file = join(dir, entry.name, 'SKILL.md')
+    if (!existsSync(file)) continue
+    const raw = readFileSync(file, 'utf8')
+    if (raw.length > 65536) continue
+    const front = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)?.[1] ?? ''
+    const pick = (key: string) =>
+      front.match(new RegExp('^' + key + ':\\s*(.+?)\\s*$', 'm'))?.[1] ?? ''
+    const name = pick('name') || entry.name
+    const version = pick('version') || '1.0.0'
+    if (!/^\d+\.\d+\.\d+$/.test(version)) continue
+    if (name !== entry.name) continue
+    const description = pick('description') || '本机专属只读行动手册'
+    skills.push({
+      name,
+      version,
+      description,
+      mode: '本机专属 · 只读行动手册',
+      content: raw,
+    })
+  }
+  return skills.sort((a, b) => a.name.localeCompare(b.name))
+}
 const conflict = (m: string): never => {
   throw new WorkspaceError(m, 409)
 }
@@ -115,14 +151,28 @@ export function bundles(db: Database.Database, dir: string, root = base) {
       commit: m.commit,
       candidate,
       warning,
-      entries: m.entries.map((e) => ({
-        name: e.name,
-        mode: e.mode,
-        from: e.before?.version,
-        to: e.after?.version,
-        changed: e.changed.length,
-        files: e.changed,
-      })),
+      entries: m.entries
+        .map((e) => ({
+          name: e.name,
+          mode: e.mode,
+          from: e.before?.version,
+          to: e.after?.version,
+          changed: e.changed.length,
+          files: e.changed,
+        }))
+        .concat(
+          customSkills().map((skill) => ({
+            name: skill.name,
+            mode: skill.mode,
+            from: undefined as string | undefined,
+            to: skill.version,
+            changed: 0,
+            files: [] as string[],
+            custom: true,
+            description: skill.description,
+            content: skill.content,
+          })),
+        ),
     }
   }
   function change(expected: string, next: string, rollback: boolean) {

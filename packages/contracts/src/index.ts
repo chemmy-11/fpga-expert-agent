@@ -28,6 +28,7 @@ export const pending = z.object({
   id,
   sessionId: id,
   tool: z.string().optional(),
+  toolArgs: z.record(z.string(), z.unknown()).optional(),
   questions: z
     .array(
       z.object({
@@ -147,6 +148,21 @@ export const citation = z.object({
   end: z.number().optional(),
   pinned: z.boolean().optional(),
 })
+export const toolTrace = z.object({
+  id: z.string(),
+  tool: z.string(),
+  args: z.record(z.string(), z.unknown()).optional(),
+  status: z.enum([
+    'approval',
+    'approved',
+    'running',
+    'done',
+    'error',
+    'rejected',
+  ]),
+  summary: z.string().optional(),
+  detail: z.record(z.string(), z.unknown()).optional(),
+})
 export const message = z.object({
   role: z.enum(['user', 'assistant']),
   text: z.string(),
@@ -161,6 +177,7 @@ export const message = z.object({
     .optional(),
   streaming: z.boolean().optional(),
   turnId: id.optional(),
+  tools: z.array(toolTrace).optional(),
 })
 export const session = z.object({
   id,
@@ -185,6 +202,7 @@ export const snapshot = z.object({
 export type Snapshot = z.infer<typeof snapshot>
 export type Session = z.infer<typeof session>
 export type Message = z.infer<typeof message>
+export type ToolTrace = z.infer<typeof toolTrace>
 export type Citation = z.infer<typeof citation>
 export const events = z.enum([
   'project.changed',
@@ -358,6 +376,7 @@ export const schemas = Object.fromEntries(
     question,
     citation,
     message,
+    toolTrace,
     session,
     snapshot,
   }).map(([key, v]) => [key, z.toJSONSchema(v)]),

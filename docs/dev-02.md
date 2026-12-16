@@ -56,3 +56,18 @@ v1.0.1 新增设置入口与自定义 OpenAI Chat Completions 兼容供应商，
 - **思考深度下发**：`packages/runtime/src/index.ts` 仅在调用方给出 `reasoningEffort` 时向 `llm-pi-ai` 的模型配置加入 `compat: { thinkingFormat: 'deepseek', supportsReasoningEffort: true }` 与 `reasoningEfforts: { off: null, low: 'low', high: 'high', max: 'max' }`，并把档位传给 DSH `initialize`。回环上游单测验证 `max`/`low` 会发送 `thinking: { type: 'enabled' }` 与对应 `reasoning_effort`，`off` 发送 `thinking: { type: 'disabled' }` 且不带 `reasoning_effort`；未传档位的既有路径保持不变。`maxTokens` 在开启思考时初始化为 16384、否则 4096，不改变工具边界。
 - **端点安全**：内置端点固定为官方 HTTPS 地址；自定义供应商仍受回环/HTTPS 校验与“已有会话不迁移到新非回环端点”的保护。切回内置官方或同一端点上的模型/档位切换，沿用原有分支与 profile 指纹校验。
 - **测试**：`tests/unit/settings.test.ts` 覆盖官方目录、bootstrap 隐私、会话切换与非法档位；`tests/unit/runtime.test.ts` 覆盖真实 DSH/pi-ai 到本机回环上游的思考字段；`tests/e2e/v111.spec.ts` 覆盖设置页保存 Key、模型/档位下拉与请求字段、新会话默认值及终端计算样式。结果见 [v1.1.1 更新与验证记录](v1.1.1.md)。
+
+## v1.1.1 最终发布补记：产品章程、专家工具网关与逐次审批
+
+此前运行时只向模型提供 `ask_user_question` 与只读的 `project_get`；RAG、知识库、技能和 Vivado MCP 只是工作台面板能力。本节记录最终发布前补齐的模型侧受控工具面与审批链，历史段落不回改。完整实现与验证记录见 [v1.1.1 第 8 节](v1.1.1.md)。
+
+- **Persona 来自产品章程**：`runTurn` 每轮读取根 `AGENTS.md`（FPGA Expert Agent 自己的作业章程），附上当前 Chat/Build 运行说明后作为 `persona` 前缀注入。章程声明工具结果为数据、逐次审批与只读红线；未修改 `runtime/dsh`。
+- **临时工具网关**：每轮启动 `toolGateway`（随机令牌、仅回环、拒绝 Origin、限长），三个 MCP stdio 桥 `expert_project` / `expert_kb` / `expert_vivado` 把模型调用转发给服务端；工具白名单在 `gateway.ts`，参数由 `protocol.ts` 的 `toolArguments` 解析为普通对象并按严格 schema 校验，`bridge.mjs` 只暴露固定名称与基本类型。
+- **MCP 工具面**：`expert_kb` 提供 `amd_doc_search`、`kb_search`、`skill_list`、`skill_read`；`expert_vivado` 提供无参的 `parse_xpr`、`xdc_lint`；`expert_project` 仍为无参 `project_get`。这些工具的 `tools/call` 都经网关回到服务端 `runExpertTool`：
+  - RAG 仅允许 10 个固定公开术语，只访问本机服务并返回版本化卡片摘要；
+  - 知识库只返回非 `localOnly` 命中并保留标题/定位；
+  - 技能读取合并 Ross 本地适配元数据与 `skills/custom` 下的本机原创行动手册；
+  - Vivado MCP 以 `spawn` 数组参数、`shell:false` 调用 `mcp_ctl.py` 的离线纯 Python 工具，30 秒超时并脱敏路径，工程 `localOnly` 时拒绝；`xdc_lint` 以退出码 0 且输出含 `PASS` 判为通过。
+- **逐次审批落点**：`live.ts` 的 `callTool` 在执行前为本轮调用写入 `approvals` 临时审批行、`waits` 与 `toolTrace`（`approval` → `approved` → `running` → `done`/`error`，拒绝/中止为 `rejected`），复用既有 `/api/v1/approvals/:aid` 与界面审批表单，不自动批准。真实 DSH 用例中 DSH 未主动对自建 MCP 工具发出 `approval/request`，所以生产门禁放在服务端 `callTool`，而非只依赖 DSH 审批事件；运行时仍保留对 DSH 审批的反向请求转发以兼容其他工具。
+- **轨迹契约与界面**：`packages/contracts` 新增 `toolTrace`、`message.tools` 与 `pending.toolArgs`；`apps/web/src/main.tsx` 展示工具轨迹和带参数的批准卡，技能面板显示行动手册全文；深浅主题样式同步补齐。
+- **验证**：`tests/unit/runtime.test.ts` 真实 DSH 用例验证三个 MCP 工具面出现在工具清单、新工具经网关返回结果并回填模型、Persona 含作业章程；`tests/unit/expert-tools.test.ts` 覆盖工具策略；`tests/e2e/v111-workflow.spec.ts` 真实点击五次“允许一次”并断言五张轨迹卡。全量 14 个单测文件 113 项、17 项 E2E 通过。

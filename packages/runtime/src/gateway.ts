@@ -3,7 +3,19 @@ import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 export type Route = { model: string; endpoint: string; key: string }
 export const projectTool = 'mcp__expert_project__project_get'
-export const allowed = new Set([projectTool, 'ask_user_question'])
+export const expertTools = {
+  amdDocSearch: 'mcp__expert_kb__amd_doc_search',
+  kbSearch: 'mcp__expert_kb__kb_search',
+  skillList: 'mcp__expert_kb__skill_list',
+  skillRead: 'mcp__expert_kb__skill_read',
+  parseXpr: 'mcp__expert_vivado__parse_xpr',
+  xdcLint: 'mcp__expert_vivado__xdc_lint',
+} as const
+export const allowed = new Set<string>([
+  projectTool,
+  ...Object.values(expertTools),
+  'ask_user_question',
+])
 // DSH emits complete messages. Tap public content only, never reasoning or tool arguments.
 export async function gateway(
   route: Route,

@@ -87,7 +87,16 @@ test('DSH sessions, tool boundary, fragments and route change', async () => {
             .at(-1)
             .tools.map((t: any) => t.function.name)
             .sort(),
-        ).toEqual(['ask_user_question', 'mcp__expert_project__project_get'])
+        ).toEqual([
+          'ask_user_question',
+          'mcp__expert_kb__amd_doc_search',
+          'mcp__expert_kb__kb_search',
+          'mcp__expert_kb__skill_list',
+          'mcp__expert_kb__skill_read',
+          'mcp__expert_project__project_get',
+          'mcp__expert_vivado__parse_xpr',
+          'mcp__expert_vivado__xdc_lint',
+        ])
         if (model === 'test-b')
           expect(JSON.stringify(seen.at(-1).messages)).toContain('测试test-a')
         if (mode === 'build')
@@ -102,6 +111,109 @@ test('DSH sessions, tool boundary, fragments and route change', async () => {
         profile = valid
       }
     }
+  } finally {
+    server.close()
+    server.closeAllConnections()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 4 })
+  }
+}, 90000)
+
+test('expert MCP tool calls reach the gateway with validated arguments and return results to the model', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fpe-tools-'))
+  const seen: any[] = []
+  const server = createServer(async (req, res) => {
+    let raw = ''
+    for await (const chunk of req) raw += chunk
+    const body = JSON.parse(raw)
+    seen.push(body)
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' })
+    const send = (delta: object, finish_reason: string | null = null) =>
+      res.write(
+        'data: ' +
+          JSON.stringify({
+            id: 'chatcmpl-tools',
+            object: 'chat.completion.chunk',
+            created: 1234567890,
+            model: body.model,
+            choices: [{ index: 0, delta, finish_reason }],
+          }) +
+          '\n\n',
+      )
+    send({ role: 'assistant' })
+    if (seen.length === 1) {
+      send({
+        tool_calls: [
+          {
+            index: 0,
+            id: 'call_skill_1',
+            type: 'function',
+            function: {
+              name: 'mcp__expert_kb__skill_read',
+              arguments: JSON.stringify({ name: 'fpga-review-playbook' }),
+            },
+          },
+        ],
+      })
+      send({}, 'tool_calls')
+    } else {
+      send({ content: '已按专属技能完成检查' })
+      send({}, 'stop')
+    }
+    res.end('data: [DONE]\n\n')
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const endpoint = 'http://127.0.0.1:' + (server.address() as any).port + '/v1'
+  try {
+    const calls: any[] = []
+    const results: any[] = []
+    const answer = await runTurn({
+      home: join(dir, 'home'),
+      mode: 'build',
+      sessionId: 'tools-build',
+      route: { endpoint, model: 'tool-test', key: 'fake' },
+      text: '按行动手册复核工程',
+      signal: AbortSignal.timeout(30000),
+      onProfile: () => {},
+      onQueued: () => {},
+      onDelta: () => {},
+      request: async (_id, method, params, permitted) => {
+        const allowed = permitted && method === 'approval/request'
+        return method === 'approval/request'
+          ? { outcome: allowed ? 'allowed-once' : 'rejected' }
+          : { cancelled: true }
+      },
+      callTool: async (name, args) => {
+        calls.push({ name, args })
+        return {
+          content: [{ type: 'text', text: '行动手册：先读证据再给结论' }],
+          structuredContent: {
+            kind: 'skill',
+            summary: '本机专属行动手册 v1.0.0 · 已加载',
+          },
+        }
+      },
+      onToolResult: (event) => results.push(event),
+      cancel: () => {},
+    })
+    expect(answer).toBe('已按专属技能完成检查')
+    expect(seen[0].messages[0]).toMatchObject({ role: 'system' })
+    expect(String(seen[0].messages[0].content)).toContain(
+      'FPGA Expert Agent 作业章程',
+    )
+    expect(calls).toEqual([
+      {
+        name: 'mcp__expert_kb__skill_read',
+        args: { name: 'fpga-review-playbook' },
+      },
+    ])
+    expect(results.at(-1)).toMatchObject({
+      callId: 'call_skill_1',
+      isError: false,
+    })
+    expect(JSON.stringify(seen.at(-1).messages)).toContain(
+      '行动手册：先读证据再给结论',
+    )
   } finally {
     server.close()
     server.closeAllConnections()

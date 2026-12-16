@@ -3,6 +3,7 @@ import {
   frames,
   eventGate,
   canApprove,
+  toolArguments,
 } from '../../packages/runtime/src/protocol.ts'
 test('half frames, duplicate, reordered, late and foreign events', () => {
   const accept = eventGate('one'),
@@ -39,4 +40,46 @@ test('approval binds to a parameterless allowed tool with call ID', () => {
   expect(canApprove(undefined, name, {})).toBe(false)
   expect(canApprove('id', name, { path: '../' })).toBe(false)
   expect(canApprove('id', 'run_tcl', {})).toBe(false)
+})
+test('expert tools require exact schemas and cannot smuggle arbitrary queries', () => {
+  expect(canApprove('id', 'mcp__expert_project__project_get', '{}')).toBe(true)
+  expect(canApprove('id', 'mcp__expert_kb__skill_list', {})).toBe(true)
+  expect(canApprove('id', 'mcp__expert_vivado__parse_xpr', {})).toBe(true)
+  expect(canApprove('id', 'mcp__expert_vivado__xdc_lint', {})).toBe(true)
+  expect(
+    canApprove('id', 'mcp__expert_vivado__xdc_lint', { path: 'C:\\secret' }),
+  ).toBe(false)
+  expect(
+    canApprove('id', 'mcp__expert_kb__amd_doc_search', {
+      term: 'report_timing_summary',
+    }),
+  ).toBe(true)
+  expect(
+    canApprove('id', 'mcp__expert_kb__amd_doc_search', {
+      term: 'private source code',
+    }),
+  ).toBe(false)
+  expect(
+    canApprove('id', 'mcp__expert_kb__amd_doc_search', {
+      term: 'report_timing_summary',
+      extra: true,
+    }),
+  ).toBe(false)
+  expect(
+    canApprove('id', 'mcp__expert_kb__kb_search', { query: '时钟约束' }),
+  ).toBe(true)
+  expect(canApprove('id', 'mcp__expert_kb__kb_search', { query: '   ' })).toBe(
+    false,
+  )
+  expect(
+    canApprove('id', 'mcp__expert_kb__skill_read', {
+      name: 'fpga-review-playbook',
+    }),
+  ).toBe(true)
+  expect(
+    canApprove('id', 'mcp__expert_kb__skill_read', { name: '../SKILL.md' }),
+  ).toBe(false)
+  expect(canApprove('id', 'ask_user_question', {})).toBe(false)
+  expect(toolArguments('{bad')).toBeUndefined()
+  expect(toolArguments('[]')).toBeUndefined()
 })
