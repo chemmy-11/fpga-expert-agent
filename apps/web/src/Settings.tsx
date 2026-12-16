@@ -143,7 +143,7 @@ export function Settings({
   const [formError, setFormError] = useState('')
   const busy = pending !== null
   const editing = editingId !== null
-  const shownVersion = (version?.trim() || '1.0.2').replace(/^v/i, '')
+  const shownVersion = (version?.trim() || '1.1.0').replace(/^v/i, '')
 
   useEffect(() => {
     requestRef.current = request

@@ -175,6 +175,62 @@ export const draft = z.strictObject({
   goal: z.string().trim().min(1).max(2000),
   recipe,
 })
+export const regressionAllowed = z.enum([
+  'input',
+  'tool',
+  'recipe',
+  'criteria',
+  'rules',
+  'skills',
+  'board',
+  'budget',
+])
+export const regressionCreate = z.strictObject({
+  projectId: id,
+  title: z.string().trim().min(1).max(120),
+  baselineRunId: id,
+  allowed: z.array(regressionAllowed).max(8),
+  checks: z.array(z.string().trim().min(1).max(120)).min(1).max(256).optional(),
+})
+export const regressionCandidate = z.strictObject({
+  runId: id,
+  label: z.string().trim().min(1).max(120).optional(),
+})
+export const regressionRerun = z.strictObject({
+  label: z.string().trim().min(1).max(120).optional(),
+})
+export const regressionMatrix = z.strictObject({
+  rowLabel: z.string().trim().min(1).max(120),
+  colLabel: z.string().trim().min(1).max(120),
+  rows: z
+    .array(
+      z.strictObject({
+        key: id,
+        label: z.string().trim().min(1).max(120),
+      }),
+    )
+    .min(1)
+    .max(8),
+  cols: z
+    .array(
+      z.strictObject({
+        key: id,
+        label: z.string().trim().min(1).max(120),
+      }),
+    )
+    .min(1)
+    .max(8),
+  cells: z
+    .array(
+      z.strictObject({
+        row: id,
+        col: id,
+        runId: id.optional(),
+        note: z.string().trim().max(2000).optional(),
+      }),
+    )
+    .max(64),
+})
 export const editInput = z.strictObject({
   projectId: id,
   sessionId: id,
@@ -193,21 +249,25 @@ export const upload = z.strictObject({
   content: z.string().min(1).max(16000000),
   localOnly: z.boolean().default(true),
 })
+export const amdTerms = [
+  'report_timing_summary',
+  'report_cdc',
+  'report_drc',
+  'create_clock',
+  'set_input_delay',
+  'UG903',
+  'UG906',
+  'UG949',
+  'report_clocks',
+  'check_timing',
+] as const
 export const amdQuery = z.strictObject({
-  term: z.enum([
-    'report_timing_summary',
-    'report_cdc',
-    'report_drc',
-    'create_clock',
-    'set_input_delay',
-    'UG903',
-    'UG906',
-    'UG949',
-    'report_clocks',
-    'check_timing',
-  ]),
+  term: z.enum(amdTerms),
   mode: z.enum(['local', 'online', 'hybrid']),
   onlineAllowed: z.boolean(),
+})
+export const ragEval = z.strictObject({
+  terms: z.array(z.enum(amdTerms)).min(1).max(amdTerms.length).optional(),
 })
 export const review = z.strictObject({
   run: id,
@@ -234,9 +294,15 @@ export const schemas = Object.fromEntries(
     manualReview,
     skillSwitch,
     draft,
+    regressionAllowed,
+    regressionCreate,
+    regressionCandidate,
+    regressionRerun,
+    regressionMatrix,
     editInput,
     upload,
     amdQuery,
+    ragEval,
     review,
     confirm,
     empty: z.strictObject({}),

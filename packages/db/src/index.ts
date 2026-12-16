@@ -8,10 +8,20 @@ import { fileURLToPath } from 'node:url'
 export const mockPath = fileURLToPath(
   new URL('../../../.data/mock/workbench.sqlite', import.meta.url),
 )
-const initial = readFileSync(
-  new URL('../migrations/0001_initial.sql', import.meta.url),
-  'utf8',
-)
+function migration(name: string) {
+  const source = readFileSync(
+    new URL('../migrations/' + name, import.meta.url),
+    'utf8',
+  )
+  const body = /BEGIN IMMEDIATE;([\s\S]+)COMMIT;\s*$/.exec(source)
+  if (!body) throw Error('迁移缺少事务边界')
+  return body[1]
+}
+const migrations = [
+  { version: 1, sql: migration('0001_initial.sql') },
+  { version: 2, sql: migration('0002_regressions.sql') },
+] as const
+const targetVersion = migrations[migrations.length - 1].version
 
 export function openDatabase(path: string) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
@@ -22,7 +32,7 @@ export function openDatabase(path: string) {
     db.pragma('journal_mode=WAL')
     db.pragma('synchronous=FULL')
     db.transaction(() => {
-      const version = db.pragma('user_version', { simple: true })
+      let version = Number(db.pragma('user_version', { simple: true }))
       if (version === 0) {
         if (
           db
@@ -32,16 +42,28 @@ export function openDatabase(path: string) {
             .get()
         )
           throw Error('已有未识别的数据库，拒绝覆盖')
-        const migration = /BEGIN IMMEDIATE;([\s\S]+)COMMIT;\s*$/.exec(initial)
-        if (!migration) throw Error('迁移缺少事务边界')
-        db.exec(migration[1])
-      } else if (version !== 1) throw Error('未知数据库版本 ' + version)
+      } else if (
+        !Number.isInteger(version) ||
+        version < 1 ||
+        version > targetVersion
+      )
+        throw Error('未知数据库版本 ' + version)
+      for (const step of migrations) {
+        if (step.version <= version) continue
+        db.exec(step.sql)
+        version = Number(db.pragma('user_version', { simple: true }))
+        if (version !== step.version) throw Error('迁移校验失败')
+      }
       if (
-        db.pragma('user_version', { simple: true }) !== 1 ||
+        version !== targetVersion ||
         (db.pragma('foreign_key_check') as unknown[]).length
       )
         throw Error('迁移校验失败')
       db.prepare('SELECT count(*) FROM kb_fts').get()
+      db.prepare('SELECT count(*) FROM regressions').get()
+      db.prepare('SELECT count(*) FROM regression_candidates').get()
+      db.prepare('SELECT count(*) FROM regression_matrices').get()
+      db.prepare('SELECT count(*) FROM rag_evaluations').get()
     }).immediate()
     return db
   } catch (e) {

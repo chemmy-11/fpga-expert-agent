@@ -1,0 +1,2293 @@
+/* Regression workbench panel. Every rule, variable and animation is scoped
+ * under .regression-* so the panel can live inside the shared right sidebar.
+ * Dark is the base theme; :root[data-theme='light'] supplies the light palette
+ * and the few overrides needed to beat theme-light.css' global element rules. */
+
+.regression-panel {
+  --reg-bg: #181818;
+  --reg-surface: #202020;
+  --reg-surface-2: #272727;
+  --reg-surface-3: #303030;
+  --reg-border: var(--line, #343434);
+  --reg-border-strong: #474747;
+  --reg-text: #efefef;
+  --reg-text-soft: #d2d2d2;
+  --reg-muted: var(--muted, #a3a3a3);
+  --reg-faint: #939393;
+  --reg-code-text: #dcdcdc;
+  --reg-primary-bg: #ececec;
+  --reg-primary-text: #171717;
+  --reg-primary-hover: #ffffff;
+  --reg-btn-bg: #292929;
+  --reg-btn-hover: #343434;
+  --reg-btn-text: #ececec;
+  --reg-input-bg: #131313;
+  --reg-input-disabled: #1b1b1b;
+  --reg-focus: #f2f2f2;
+  --reg-pre-bg: #121212;
+  --reg-pre-text: #dddddd;
+  --reg-pass-text: #8fe4c2;
+  --reg-pass-bg: #14352c;
+  --reg-pass-border: #215746;
+  --reg-fail-text: #ffb0a6;
+  --reg-fail-bg: #401d1a;
+  --reg-fail-border: #70342d;
+  --reg-warn-text: #ffd68a;
+  --reg-warn-bg: #3a2d14;
+  --reg-warn-border: #695021;
+  --reg-pending-text: #ffe2a3;
+  --reg-pending-bg: #3b3119;
+  --reg-pending-border: #705a27;
+  --reg-purple-text: #e7c3ff;
+  --reg-purple-bg: #322140;
+  --reg-purple-border: #5e3e77;
+  --reg-info-text: #b9d6ff;
+  --reg-info-bg: #1a2e46;
+  --reg-info-border: #34577c;
+  --reg-neutral-text: #d3d3d3;
+  --reg-neutral-bg: #2b2b2b;
+  --reg-neutral-border: #414141;
+  --reg-success-text: var(--reg-pass-text);
+  --reg-success-bg: var(--reg-pass-bg);
+  --reg-success-border: var(--reg-pass-border);
+  --reg-danger-text: var(--reg-fail-text);
+  --reg-danger-bg: var(--reg-fail-bg);
+  --reg-danger-border: var(--reg-fail-border);
+  --reg-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(0, 0, 0, 0.16);
+
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--reg-bg);
+  color: var(--reg-text);
+  font:
+    13px/1.55 'Segoe UI',
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+    sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+  isolation: isolate;
+}
+
+:root[data-theme='light'] .regression-panel {
+  --reg-bg: #f4f6fa;
+  --reg-surface: #ffffff;
+  --reg-surface-2: #eff3f8;
+  --reg-surface-3: #e3eaf4;
+  --reg-border: var(--line, #d8dee8);
+  --reg-border-strong: #b7c4d7;
+  --reg-text: #1b2638;
+  --reg-text-soft: #334155;
+  --reg-muted: var(--muted, #5b6576);
+  --reg-faint: #64728a;
+  --reg-code-text: #26364d;
+  --reg-primary-bg: #1f5bb8;
+  --reg-primary-text: #ffffff;
+  --reg-primary-hover: #174896;
+  --reg-btn-bg: #ffffff;
+  --reg-btn-hover: #e9f0fa;
+  --reg-btn-text: #1d2b41;
+  --reg-input-bg: #ffffff;
+  --reg-input-disabled: #eef2f7;
+  --reg-focus: #245fc4;
+  --reg-pre-bg: #f0f4fa;
+  --reg-pre-text: #1c2738;
+  --reg-pass-text: #0b6240;
+  --reg-pass-bg: #e3f5ec;
+  --reg-pass-border: #97cfb5;
+  --reg-fail-text: #9f2016;
+  --reg-fail-bg: #fdebe9;
+  --reg-fail-border: #ebb1aa;
+  --reg-warn-text: #765000;
+  --reg-warn-bg: #fff3d6;
+  --reg-warn-border: #dfbf70;
+  --reg-pending-text: #735000;
+  --reg-pending-bg: #fff3d6;
+  --reg-pending-border: #dfbf70;
+  --reg-purple-text: #642d89;
+  --reg-purple-bg: #f3e8fa;
+  --reg-purple-border: #cbade2;
+  --reg-info-text: #174b8a;
+  --reg-info-bg: #e7f0fd;
+  --reg-info-border: #a6c5ed;
+  --reg-neutral-text: #38475e;
+  --reg-neutral-bg: #edf1f7;
+  --reg-neutral-border: #c9d3e1;
+  --reg-shadow:
+    0 1px 2px rgba(25, 45, 80, 0.05), 0 6px 20px rgba(25, 45, 80, 0.06);
+  color-scheme: light;
+}
+
+.regression-panel,
+.regression-panel * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--reg-border-strong) transparent;
+}
+
+.regression-panel *,
+.regression-panel *::before,
+.regression-panel *::after {
+  box-sizing: border-box;
+}
+
+.regression-panel h2,
+.regression-panel h3,
+.regression-panel h4,
+.regression-panel h5 {
+  margin: 0;
+  padding: 0;
+  color: var(--reg-text);
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.regression-panel p {
+  margin: 0;
+  color: var(--reg-text-soft);
+  font-size: inherit;
+  line-height: 1.65;
+}
+
+.regression-panel small {
+  color: var(--reg-muted);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.regression-panel ul,
+.regression-panel ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.regression-panel code {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--reg-code-text);
+  font:
+    11.5px/1.5 'Cascadia Mono',
+    Consolas,
+    'Courier New',
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.regression-panel pre {
+  margin: 0;
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+}
+
+.regression-panel .regression-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * Header and scroll region
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-top {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 11px 14px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--reg-border);
+  background: var(--reg-surface);
+  color: var(--reg-text);
+}
+
+.regression-panel .regression-top-copy {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.regression-panel .regression-app-title {
+  font-size: 16px;
+  font-weight: 680;
+  line-height: 1.35;
+}
+
+.regression-panel .regression-subtitle {
+  margin-top: 2px;
+  color: var(--reg-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-top-actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.regression-panel .regression-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 12px 12px 20px;
+  background: var(--reg-bg);
+  overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------------
+ * Buttons, spinners and focus
+ * ------------------------------------------------------------------------ */
+
+.regression-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 7px 11px;
+  border: 1px solid var(--reg-border-strong);
+  border-radius: 9px;
+  background: var(--reg-btn-bg);
+  color: var(--reg-btn-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.regression-panel button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.regression-panel .regression-btn {
+  min-height: 32px;
+}
+
+.regression-panel .regression-btn--primary {
+  border-color: var(--reg-primary-bg);
+  background: var(--reg-primary-bg);
+  color: var(--reg-primary-text);
+}
+
+.regression-panel .regression-btn--ghost {
+  border-color: var(--reg-border);
+  background: transparent;
+  color: var(--reg-text-soft);
+}
+
+.regression-panel .regression-btn--small {
+  min-height: 26px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  gap: 4px;
+}
+
+.regression-panel .regression-btn svg,
+.regression-panel .regression-btn > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.regression-panel .regression-btn--small svg {
+  width: 12px;
+  height: 12px;
+}
+
+.regression-panel button:hover {
+  background: var(--reg-btn-hover);
+}
+
+.regression-panel .regression-btn:hover:not(:disabled) {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-btn-hover);
+  color: var(--reg-btn-text);
+}
+
+.regression-panel .regression-btn--ghost:hover:not(:disabled) {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-btn-hover);
+  color: var(--reg-btn-text);
+}
+
+.regression-panel .regression-btn--primary:hover:not(:disabled) {
+  border-color: var(--reg-primary-hover);
+  background: var(--reg-primary-hover);
+  color: var(--reg-primary-text);
+}
+
+.regression-panel .regression-spinner {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: regression-spin 0.8s linear infinite;
+}
+
+.regression-panel button:focus-visible,
+.regression-panel summary:focus-visible,
+.regression-panel input:focus-visible,
+.regression-panel select:focus-visible,
+.regression-panel textarea:focus-visible,
+.regression-panel [tabindex]:focus-visible {
+  outline: 2px solid var(--reg-focus);
+  outline-offset: 2px;
+}
+
+@keyframes regression-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Layout helpers, chips, badges, feedback and empty states
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-section {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.regression-panel .regression-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-section-heading {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.regression-panel .regression-section-heading h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.4;
+}
+
+.regression-panel .regression-section-heading .regression-hint {
+  margin-top: 3px;
+}
+
+.regression-panel .regression-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.regression-panel .regression-actions--end {
+  justify-content: flex-end;
+}
+
+.regression-panel .regression-hint {
+  margin: 0;
+  color: var(--reg-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-hint-inline {
+  color: var(--reg-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.regression-panel .regression-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--reg-neutral-border);
+  border-radius: 999px;
+  background: var(--reg-neutral-bg);
+  color: var(--reg-neutral-text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-chip--neutral {
+  border-color: var(--reg-neutral-border);
+  background: var(--reg-neutral-bg);
+  color: var(--reg-neutral-text);
+}
+
+.regression-panel .regression-chip--info {
+  border-color: var(--reg-info-border);
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+}
+
+.regression-panel .regression-chip--warn {
+  border-color: var(--reg-warn-border);
+  background: var(--reg-warn-bg);
+  color: var(--reg-warn-text);
+}
+
+.regression-panel .regression-badge {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid var(--reg-neutral-border);
+  border-radius: 6px;
+  background: var(--reg-neutral-bg);
+  color: var(--reg-neutral-text);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-badge-raw {
+  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.88;
+}
+
+.regression-panel .regression-badge--pass {
+  border-color: var(--reg-pass-border);
+  background: var(--reg-pass-bg);
+  color: var(--reg-pass-text);
+}
+
+.regression-panel .regression-badge--fail {
+  border-color: var(--reg-fail-border);
+  background: var(--reg-fail-bg);
+  color: var(--reg-fail-text);
+}
+
+.regression-panel .regression-badge--warn {
+  border-color: var(--reg-warn-border);
+  background: var(--reg-warn-bg);
+  color: var(--reg-warn-text);
+}
+
+.regression-panel .regression-badge--pending {
+  border-color: var(--reg-pending-border);
+  background: var(--reg-pending-bg);
+  color: var(--reg-pending-text);
+}
+
+.regression-panel .regression-badge--purple {
+  border-color: var(--reg-purple-border);
+  background: var(--reg-purple-bg);
+  color: var(--reg-purple-text);
+}
+
+.regression-panel .regression-badge--info {
+  border-color: var(--reg-info-border);
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+}
+
+.regression-panel .regression-badge--neutral {
+  border-color: var(--reg-neutral-border);
+  background: var(--reg-neutral-bg);
+  color: var(--reg-neutral-text);
+}
+
+.regression-panel .regression-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--reg-info-border);
+  border-radius: 9px;
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-feedback--info {
+  border-color: var(--reg-info-border);
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+}
+
+.regression-panel .regression-feedback--success {
+  border-color: var(--reg-success-border);
+  background: var(--reg-success-bg);
+  color: var(--reg-success-text);
+}
+
+.regression-panel .regression-feedback--error {
+  border-color: var(--reg-danger-border);
+  background: var(--reg-danger-bg);
+  color: var(--reg-danger-text);
+  padding: 9px 10px;
+}
+
+.regression-panel .regression-loading-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 2px 1px;
+  color: var(--reg-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.regression-panel .regression-loading-line .regression-spinner {
+  color: var(--reg-muted);
+}
+
+.regression-panel .regression-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 12px;
+  border: 1px dashed var(--reg-border-strong);
+  border-radius: 11px;
+  background: var(--reg-surface);
+  color: var(--reg-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.regression-panel .regression-empty strong {
+  color: var(--reg-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.regression-panel .regression-empty p {
+  color: var(--reg-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.regression-panel .regression-empty--inline {
+  margin-top: 4px;
+  padding: 10px;
+  border-style: solid;
+  background: var(--reg-surface-2);
+}
+
+/* --------------------------------------------------------------------------
+ * Cards, list and detail heading
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-card {
+  display: block;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  overflow: visible;
+  border: 1px solid var(--reg-border);
+  border-radius: 12px;
+  background: var(--reg-surface);
+  color: var(--reg-text);
+  font-size: 13px;
+  line-height: 1.55;
+  box-shadow: var(--reg-shadow);
+}
+
+.regression-panel .regression-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.regression-panel .regression-card-head > div {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.regression-panel .regression-card-head h3 {
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.regression-panel .regression-card-head h4 {
+  font-size: 13px;
+  font-weight: 660;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-card-head .regression-hint {
+  margin-top: 3px;
+}
+
+.regression-panel .regression-eyebrow {
+  margin: 0;
+  color: var(--reg-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.regression-panel .regression-detail-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px 2px 0;
+}
+
+.regression-panel .regression-detail-title {
+  margin: 0;
+  color: var(--reg-text);
+  font-size: 18px;
+  font-weight: 680;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-meta-line {
+  margin: 0;
+  color: var(--reg-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.regression-panel .regression-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 10px;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--reg-border);
+  border-radius: 11px;
+  background: var(--reg-surface);
+  color: var(--reg-text);
+  text-align: left;
+  box-shadow: none;
+}
+
+.regression-panel .regression-list-item:hover {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-surface-2);
+  color: var(--reg-text);
+}
+
+.regression-panel .regression-list-main {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.regression-panel .regression-list-title {
+  color: var(--reg-text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-list-meta {
+  color: var(--reg-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-list-item .regression-chip {
+  flex: none;
+  font-weight: 500;
+}
+
+/* --------------------------------------------------------------------------
+ * Forms and fields
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+}
+
+.regression-panel .regression-field > label,
+.regression-panel .regression-fieldset > legend {
+  display: block;
+  margin: 0;
+  padding: 0;
+  color: var(--reg-text);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-field > label {
+  margin-bottom: 1px;
+}
+
+.regression-panel .regression-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 11px 0 0;
+  border: 0;
+  border-top: 1px solid var(--reg-border);
+}
+
+.regression-panel .regression-fieldset > legend {
+  margin-bottom: 5px;
+}
+
+.regression-panel .regression-input,
+.regression-panel .regression-select,
+.regression-panel .regression-textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 9px;
+  border: 1px solid var(--reg-border-strong);
+  border-radius: 8px;
+  background-color: var(--reg-input-bg);
+  color: var(--reg-text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow: none;
+  accent-color: var(--reg-focus);
+}
+
+.regression-panel .regression-select {
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.regression-panel .regression-select option {
+  background: var(--reg-surface);
+  color: var(--reg-text);
+}
+
+.regression-panel .regression-textarea {
+  min-height: 88px;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+
+.regression-panel .regression-input::placeholder,
+.regression-panel .regression-textarea::placeholder {
+  color: var(--reg-faint);
+  opacity: 1;
+}
+
+.regression-panel .regression-input:disabled,
+.regression-panel .regression-select:disabled,
+.regression-panel .regression-textarea:disabled {
+  background-color: var(--reg-input-disabled);
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.regression-panel .regression-input:focus-visible,
+.regression-panel .regression-select:focus-visible,
+.regression-panel .regression-textarea:focus-visible {
+  border-color: var(--reg-focus);
+  outline: 2px solid var(--reg-focus);
+  outline-offset: 1px;
+}
+
+.regression-panel input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--reg-focus);
+  cursor: pointer;
+}
+
+.regression-panel .regression-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.regression-panel .regression-check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 5px 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-check-grid--single {
+  grid-template-columns: 1fr;
+}
+
+.regression-panel .regression-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-surface-2);
+  color: var(--reg-text);
+  font-size: 12px;
+  line-height: 1.55;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-check-label:hover {
+  border-color: var(--reg-border-strong);
+}
+
+.regression-panel .regression-check-label > span {
+  min-width: 0;
+}
+
+.regression-panel .regression-create-form,
+.regression-panel .regression-candidate-form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.regression-panel .regression-selected-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 3px;
+  padding: 8px 9px;
+  border: 1px solid var(--reg-info-border);
+  border-radius: 8px;
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.regression-panel .regression-selected-hint code {
+  color: inherit;
+}
+
+/* --------------------------------------------------------------------------
+ * Baseline snapshot
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-baseline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.regression-panel .regression-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 9px;
+  border-top: 1px solid var(--reg-border);
+}
+
+.regression-panel .regression-subblock > h4 {
+  color: var(--reg-text-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 7px 12px;
+  min-width: 0;
+  margin: 0;
+}
+
+.regression-panel .regression-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.regression-panel .regression-facts dt {
+  margin: 0;
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.regression-panel .regression-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--reg-text);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-facts--compact {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
+.regression-panel .regression-key {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--reg-border);
+  border-radius: 5px;
+  background: var(--reg-surface-3);
+  color: var(--reg-text);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.regression-panel .regression-condition-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.regression-panel .regression-condition {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-condition-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-condition-label {
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-condition-display {
+  color: var(--reg-code-text);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-condition-value {
+  display: block;
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.regression-panel .regression-finding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.regression-panel .regression-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.regression-panel .regression-reason-text {
+  color: var(--reg-text-soft);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-field-tag {
+  display: inline-block;
+  margin-right: 5px;
+  color: var(--reg-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.regression-panel .regression-finding-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--reg-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-artifact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.regression-panel .regression-artifact-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--reg-surface-2);
+  color: var(--reg-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.regression-panel .regression-artifact-kind {
+  color: var(--reg-text);
+  font-weight: 650;
+}
+
+/* --------------------------------------------------------------------------
+ * Candidate comparison
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.regression-panel .regression-candidate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.regression-panel .regression-candidate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
+  min-width: 0;
+}
+
+.regression-panel .regression-candidate-title {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.regression-panel .regression-candidate-title h4 {
+  margin-top: 1px;
+  color: var(--reg-text);
+  font-size: 15px;
+  font-weight: 660;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-candidate > .regression-facts {
+  gap: 6px 10px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border: 1px solid var(--reg-border);
+  border-radius: 999px;
+  background: var(--reg-surface-3);
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.regression-panel .regression-state-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--reg-purple-border);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: var(--reg-purple-bg);
+  color: var(--reg-purple-text);
+  font-size: 12px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-state-banner strong {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+}
+
+.regression-panel .regression-state-banner p {
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.regression-panel .regression-state-banner--incomparable {
+  border-color: var(--reg-purple-border);
+  background: var(--reg-purple-bg);
+  color: var(--reg-purple-text);
+}
+
+.regression-panel .regression-state-banner--pending {
+  border-color: var(--reg-pending-border);
+  background: var(--reg-pending-bg);
+  color: var(--reg-pending-text);
+}
+
+.regression-panel .regression-reasons,
+.regression-panel .regression-allowed-changes,
+.regression-panel .regression-counts-block,
+.regression-panel .regression-checks-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.regression-panel .regression-reasons > h5,
+.regression-panel .regression-allowed-changes > h5,
+.regression-panel .regression-counts-block > h5,
+.regression-panel .regression-checks-block > h5 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--reg-text-soft);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-change-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.regression-panel .regression-change {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--reg-border);
+  border-left: 3px solid var(--reg-purple-border);
+  border-radius: 8px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-allowed-changes .regression-change {
+  border-left-color: var(--reg-info-border);
+}
+
+.regression-panel .regression-change-label {
+  color: var(--reg-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-change-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 5px 9px;
+  min-width: 0;
+}
+
+.regression-panel .regression-change-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.regression-panel .regression-change-side {
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.regression-panel .regression-change-values code {
+  display: block;
+  color: var(--reg-code-text);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.regression-panel .regression-count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 84px), 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+.regression-panel .regression-count {
+  color: var(--reg-neutral-text);
+}
+
+.regression-panel .regression-counts-block .regression-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--reg-neutral-border);
+  border-radius: 9px;
+  background: var(--reg-neutral-bg);
+  white-space: normal;
+}
+
+.regression-panel .regression-counts-block .regression-count dt {
+  color: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.regression-panel .regression-counts-block .regression-count dd {
+  margin: 0;
+  color: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.regression-panel .regression-counts-block .regression-count--fail {
+  border-color: var(--reg-fail-border);
+  background: var(--reg-fail-bg);
+  color: var(--reg-fail-text);
+}
+
+.regression-panel .regression-counts-block .regression-count--pass {
+  border-color: var(--reg-pass-border);
+  background: var(--reg-pass-bg);
+  color: var(--reg-pass-text);
+}
+
+.regression-panel .regression-counts-block .regression-count--warn {
+  border-color: var(--reg-warn-border);
+  background: var(--reg-warn-bg);
+  color: var(--reg-warn-text);
+}
+
+.regression-panel .regression-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.regression-panel .regression-check {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--reg-border);
+  border-radius: 10px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-check-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+
+.regression-panel .regression-check-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-surface);
+}
+
+.regression-panel .regression-check-side--missing {
+  border-style: dashed;
+  border-color: var(--reg-warn-border);
+  background: var(--reg-warn-bg);
+}
+
+.regression-panel .regression-check-side-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.regression-panel .regression-side-title {
+  color: var(--reg-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+.regression-panel .regression-check-side--missing .regression-side-title,
+.regression-panel .regression-check-side--missing .regression-hint {
+  color: var(--reg-warn-text);
+}
+
+.regression-panel .regression-side-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.regression-panel .regression-side-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.regression-panel .regression-side-facts dt {
+  flex: none;
+  min-width: 44px;
+  margin: 0;
+  color: var(--reg-muted);
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 10.5px;
+}
+
+.regression-panel .regression-side-facts dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--reg-text-soft);
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-side-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.regression-panel .regression-side-reason .regression-field-tag {
+  margin-right: 0;
+}
+
+.regression-panel .regression-side-reason p {
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-check-evidence {
+  min-width: 0;
+  padding-top: 7px;
+  border-top: 1px dashed var(--reg-border);
+}
+
+.regression-panel .regression-check-evidence > summary,
+.regression-panel .regression-rag-history > summary {
+  padding: 2px 0;
+  border-radius: 4px;
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.regression-panel .regression-check-evidence[open] > summary {
+  margin-bottom: 6px;
+}
+
+.regression-panel .regression-evidence-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-evidence-sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+
+.regression-panel .regression-evidence-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-surface);
+}
+
+.regression-panel .regression-evidence-title {
+  color: var(--reg-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-raw-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.regression-panel .regression-raw-reason .regression-field-tag {
+  margin-right: 0;
+}
+
+.regression-panel .regression-raw-reason p {
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-evidence-artifacts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.regression-panel .regression-evidence-artifacts > .regression-field-tag {
+  margin-right: 0;
+}
+
+.regression-panel .regression-artifact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+
+.regression-panel .regression-artifact-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--reg-border-strong);
+  border-radius: 9px;
+  background: var(--reg-surface);
+}
+
+.regression-panel .regression-artifact-viewer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 5px 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-artifact-viewer-head h5 {
+  flex: 1 1 160px;
+  min-width: 0;
+  color: var(--reg-text);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel pre.regression-artifact-text {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-pre-bg);
+  color: var(--reg-pre-text);
+  font:
+    11.5px/1.6 'Cascadia Mono',
+    Consolas,
+    'Courier New',
+    monospace;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  tab-size: 2;
+  overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------------
+ * Matrix editor and enriched matrix view
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-matrix-form,
+.regression-panel .regression-matrix-draft {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.regression-panel .regression-matrix-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-matrix-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+  padding: 9px;
+  border: 1px solid var(--reg-border);
+  border-radius: 10px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-matrix-row > legend {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--reg-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-matrix-cell-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--reg-border);
+  border-radius: 8px;
+  background: var(--reg-surface);
+}
+
+.regression-panel .regression-matrix-cell-title {
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-matrix-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.regression-panel .regression-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--reg-border);
+  border-radius: 9px;
+  background: var(--reg-surface);
+  overscroll-behavior-x: contain;
+}
+
+.regression-panel .regression-table {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  color: var(--reg-text);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.regression-panel .regression-table th,
+.regression-panel .regression-table td {
+  min-width: 0;
+  padding: 7px 8px;
+  border-right: 1px solid var(--reg-border);
+  border-bottom: 1px solid var(--reg-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-table th:last-child,
+.regression-panel .regression-table td:last-child {
+  border-right: 0;
+}
+
+.regression-panel .regression-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.regression-panel .regression-table thead th {
+  background: var(--reg-surface-2);
+  color: var(--reg-text-soft);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.regression-panel .regression-table th small {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-table tbody th {
+  background: var(--reg-surface-2);
+  color: var(--reg-text);
+  font-weight: 650;
+}
+
+.regression-panel .regression-table td {
+  color: var(--reg-text-soft);
+}
+
+.regression-panel .regression-matrix-table thead th:first-child,
+.regression-panel .regression-matrix-table th[scope='row'] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 108px;
+  max-width: 156px;
+  background: var(--reg-surface-2);
+  box-shadow: 1px 0 0 var(--reg-border);
+}
+
+.regression-panel .regression-matrix-td {
+  min-width: 142px;
+}
+
+.regression-panel .regression-matrix-td--missing {
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-matrix-observed {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.regression-panel .regression-matrix-observed > strong {
+  color: var(--reg-text);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-matrix-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-height: 38px;
+}
+
+.regression-panel .regression-cell-line {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-cell-line > span:first-child {
+  color: var(--reg-faint);
+  font-weight: 600;
+}
+
+.regression-panel .regression-cell-line code {
+  color: var(--reg-code-text);
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.regression-panel .regression-cell-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  margin-top: 2px;
+}
+
+.regression-panel .regression-cell-checks > .regression-field-tag {
+  margin-right: 0;
+}
+
+.regression-panel .regression-cell-checks ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.regression-panel .regression-cell-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  padding: 4px 5px;
+  border-radius: 6px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-verdict-raw {
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-cell-reason {
+  flex-basis: 100%;
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-cell-note {
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-matrix-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin-top: 9px;
+}
+
+.regression-panel .regression-matrix-note-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--reg-border);
+  border-radius: 9px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-matrix-note-block h5 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  color: var(--reg-text-soft);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-missing-list,
+.regression-panel .regression-cannot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--reg-text-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.regression-panel .regression-missing-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.regression-panel .regression-cannot-list li {
+  position: relative;
+  padding-left: 12px;
+}
+
+.regression-panel .regression-cannot-list li::before {
+  content: '•';
+  position: absolute;
+  top: 0;
+  left: 2px;
+  color: var(--reg-warn-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Local AMD RAG evaluation
+ * ------------------------------------------------------------------------ */
+
+.regression-panel .regression-rag {
+  padding-bottom: 6px;
+}
+
+.regression-panel .regression-rag-note {
+  margin: 0;
+  padding: 8px 9px;
+  border-left: 3px solid var(--reg-info-border);
+  border-radius: 0 8px 8px 0;
+  background: var(--reg-info-bg);
+  color: var(--reg-info-text);
+  font-size: 11.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-rag-results {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.regression-panel .regression-rag-result {
+  padding: 12px;
+}
+
+.regression-panel .regression-rag-history {
+  padding: 10px 12px;
+}
+
+.regression-panel .regression-rag-history > summary {
+  color: var(--reg-text-soft);
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-rag-history[open] > summary {
+  margin-bottom: 8px;
+}
+
+.regression-panel .regression-rag-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.regression-panel .regression-rag-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.regression-panel .regression-rag-result-head h4 {
+  color: var(--reg-text);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.regression-panel .regression-subtitle-label {
+  margin: 4px 0 0;
+  color: var(--reg-text-soft);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.regression-panel .regression-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--reg-border);
+  border-radius: 9px;
+  background: var(--reg-surface-2);
+}
+
+.regression-panel .regression-stat dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  color: var(--reg-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.regression-panel .regression-stat dt code {
+  color: var(--reg-faint);
+  font-size: 9.5px;
+  font-weight: 500;
+}
+
+.regression-panel .regression-stat dd {
+  margin: 0;
+  color: var(--reg-text);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-warning-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.regression-panel .regression-resource-note {
+  color: var(--reg-muted);
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.regression-panel .regression-resource-note .regression-field-tag {
+  display: block;
+  margin-right: 0;
+}
+
+.regression-panel .regression-rag-table {
+  min-width: 660px;
+}
+
+.regression-panel .regression-warning-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.regression-panel .regression-warning-list code {
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.regression-panel .regression-case-error {
+  margin-top: 3px;
+  color: var(--reg-danger-text);
+  font-size: 10.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* --------------------------------------------------------------------------
+ * Light theme overrides for global element rules from style.css/theme-light.css
+ * ------------------------------------------------------------------------ */
+
+:root[data-theme='light'] .regression-panel small {
+  color: var(--reg-muted);
+}
+
+:root[data-theme='light'] .regression-panel code {
+  color: var(--reg-code-text);
+}
+
+:root[data-theme='light'] .regression-panel .regression-key {
+  color: var(--reg-text);
+}
+
+:root[data-theme='light'] .regression-panel .regression-selected-hint code {
+  color: inherit;
+}
+
+:root[data-theme='light'] .regression-panel .regression-feedback--error {
+  color: var(--reg-danger-text);
+}
+
+:root[data-theme='light']
+  .regression-panel
+  :is(.regression-input, .regression-select, .regression-textarea) {
+  background-color: var(--reg-input-bg);
+  color: var(--reg-text);
+}
+
+:root[data-theme='light']
+  .regression-panel
+  :is(.regression-input, .regression-textarea)::placeholder {
+  color: var(--reg-faint);
+  opacity: 1;
+}
+
+:root[data-theme='light'] .regression-panel .regression-input:disabled,
+:root[data-theme='light'] .regression-panel .regression-select:disabled,
+:root[data-theme='light'] .regression-panel .regression-textarea:disabled {
+  background-color: var(--reg-input-disabled);
+}
+
+:root[data-theme='light'] .regression-panel pre.regression-artifact-text {
+  background: var(--reg-pre-bg);
+  color: var(--reg-pre-text);
+}
+
+:root[data-theme='light']
+  .regression-panel
+  button.regression-btn:hover:not(:disabled) {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-btn-hover);
+  color: var(--reg-btn-text);
+}
+
+:root[data-theme='light']
+  .regression-panel
+  button.regression-btn--ghost:hover:not(:disabled) {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-btn-hover);
+  color: var(--reg-btn-text);
+}
+
+:root[data-theme='light']
+  .regression-panel
+  button.regression-btn--primary:hover:not(:disabled) {
+  border-color: var(--reg-primary-hover);
+  background: var(--reg-primary-hover);
+  color: var(--reg-primary-text);
+}
+
+:root[data-theme='light'] .regression-panel button.regression-list-item:hover {
+  border-color: var(--reg-border-strong);
+  background: var(--reg-surface-2);
+  color: var(--reg-text);
+}
+
+/* --------------------------------------------------------------------------
+ * Narrow viewports and reduced motion
+ * ------------------------------------------------------------------------ */
+
+@media (max-width: 480px) {
+  .regression-panel .regression-top {
+    padding: 10px 10px 9px;
+  }
+
+  .regression-panel .regression-scroll {
+    gap: 10px;
+    padding: 10px 9px 18px;
+  }
+
+  .regression-panel .regression-card {
+    padding: 10px;
+  }
+
+  .regression-panel .regression-check {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .regression-panel *,
+  .regression-panel *::before,
+  .regression-panel *::after {
+    transition-duration: 0.001ms !important;
+  }
+
+  .regression-panel .regression-spinner {
+    animation: none;
+    opacity: 0.75;
+  }
+}

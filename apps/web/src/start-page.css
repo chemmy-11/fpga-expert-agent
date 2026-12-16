@@ -108,6 +108,9 @@
 .start-item[data-tone='cyan'] {
   --tone: #85bfc2;
 }
+.start-item[data-tone='neutral'] {
+  --tone: #b9b9b9;
+}
 .start-empty {
   max-width: 280px;
   margin: 0;
@@ -145,6 +148,9 @@
 }
 :root[data-theme='light'] .start-item[data-tone='cyan'] {
   --tone: #0a6f7a;
+}
+:root[data-theme='light'] .start-item[data-tone='neutral'] {
+  --tone: #4e5d72;
 }
 
 @media (max-height: 560px) {

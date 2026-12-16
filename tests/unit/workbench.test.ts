@@ -13,7 +13,7 @@ test('FTS and migrations survive reopening', () => {
     db.prepare("insert into kb_fts(title) values('时序')").run()
     db.close()
     const next = openDatabase(path)
-    expect(info(next)).toMatchObject({ version: 1, fts: 1 })
+    expect(info(next)).toMatchObject({ version: 2, fts: 1 })
     expect(
       next.prepare("select title from kb_fts where kb_fts match '时序'").get(),
     ).toEqual({ title: '时序' })

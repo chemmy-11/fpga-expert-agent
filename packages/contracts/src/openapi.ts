@@ -62,7 +62,7 @@ function localPost(body: string, description = '本机操作结果') {
 }
 export const openapi = {
   openapi: '3.1.0',
-  info: { title: 'FPGA Expert Agent', version: '1.0.2' },
+  info: { title: 'FPGA Expert Agent', version: '1.1.0' },
   servers: [{ url: '/api/v1' }],
   components: {
     schemas,
@@ -184,6 +184,107 @@ export const openapi = {
         },
       ]),
     ),
+    '/regressions': {
+      get: {
+        parameters: [
+          {
+            in: 'query',
+            name: 'project',
+            required: true,
+            schema: { type: 'string' },
+          },
+        ],
+        responses: {
+          200: response('回归摘要数组'),
+          400: response('缺少或无效的 project 参数'),
+        },
+      },
+      post: {
+        ...post('regressionCreate', 200),
+        parameters: [
+          ...post('regressionCreate', 200).parameters,
+          {
+            in: 'header',
+            name: 'X-FPE-Action',
+            required: true,
+            schema: { type: 'string', const: 'user' },
+          },
+        ],
+        responses: {
+          ...post('regressionCreate', 200).responses,
+          200: response('创建的回归（data.id）'),
+          404: response('工程或基线 Run 不存在'),
+        },
+      },
+    },
+    '/regressions/{id}': {
+      parameters: [objectId('id')],
+      get: {
+        responses: {
+          200: response('回归详情、候选比较与对照矩阵'),
+          404: response('回归不存在'),
+        },
+      },
+    },
+    ...Object.fromEntries(
+      Object.entries({
+        '/regressions/{id}/candidates': [
+          'regressionCandidate',
+          '加入候选 Run（data.runId、data.label）',
+        ],
+        '/regressions/{id}/rerun': [
+          'regressionRerun',
+          '从基线快照创建并启动复跑任务（data.runId、data.taskId、data.label）',
+        ],
+        '/regressions/{id}/matrix': [
+          'regressionMatrix',
+          '保存或替换对照矩阵定义并返回矩阵观测',
+        ],
+      }).map(([path, [body, description]]) => [
+        path,
+        {
+          parameters: [
+            objectId('id'),
+            {
+              in: 'header',
+              name: 'X-FPE-Action',
+              required: true,
+              schema: { type: 'string', const: 'user' },
+            },
+          ],
+          post: {
+            ...post(body, 200),
+            responses: {
+              ...post(body, 200).responses,
+              200: response(description),
+            },
+          },
+        },
+      ]),
+    ),
+    '/rag-evals': {
+      get: {
+        responses: {
+          200: response('最近最多 10 次本地 AMD RAG 评测完整结果'),
+        },
+      },
+      post: {
+        ...post('ragEval', 200),
+        parameters: [
+          ...post('ragEval', 200).parameters,
+          {
+            in: 'header',
+            name: 'X-FPE-Action',
+            required: true,
+            schema: { type: 'string', const: 'user' },
+          },
+        ],
+        responses: {
+          ...post('ragEval', 200).responses,
+          200: response('一次本地 AMD RAG 评测并已保存的结果'),
+        },
+      },
+    },
     '/health': { get: { responses: { 200: response('本机状态') } } },
     '/bootstrap': {
       get: { responses: { 200: response('工作区快照', ref('snapshot')) } },

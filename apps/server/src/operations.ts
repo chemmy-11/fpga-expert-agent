@@ -7,11 +7,17 @@ import type { liveService } from './live.ts'
 import { tasks } from './tasks.ts'
 import { edits } from './changes.ts'
 import { amd } from './amd.ts'
+import { regress } from './regress.ts'
 import {
   draft,
   editInput,
   upload,
   amdQuery,
+  ragEval,
+  regressionCreate,
+  regressionCandidate,
+  regressionRerun,
+  regressionMatrix,
   id,
   editRead,
   manualReview,
@@ -32,7 +38,8 @@ export function operations(
 ) {
   const t = tasks(db, live.ws, dir, live.create),
     e = edits(db, live.ws, dir),
-    kb = live.kb
+    kb = live.kb,
+    r = regress(db, dir, { tasks: t })
   const int = setInterval(() => {
     try {
       t.dispatch()
@@ -114,6 +121,25 @@ export function operations(
     post('tasks/:id/manual', manualReview, (b, key) => t.manual(key, b))
     post('tasks/:id/accept', review, (b, key) => t.accept(key, b))
     post('runs/:id/export', z.strictObject({}), (b, k) => t.exportRun(k))
+    get('regressions', (_key, q) =>
+      r.list(z.object({ project: id }).parse(q).project),
+    )
+    post('regressions', regressionCreate, (b) => r.create(b.projectId, b))
+    get('regressions/:id', (key) => r.detail(key))
+    post('regressions/:id/candidates', regressionCandidate, (b, key) =>
+      r.addCandidate(key, b),
+    )
+    post('regressions/:id/rerun', regressionRerun.default({}), (b, key) =>
+      r.rerun(key, b),
+    )
+    post(
+      'regressions/:id/matrix',
+      regressionMatrix,
+      (b, key) => r.saveMatrix(key, b),
+      2_000_000,
+    )
+    get('rag-evals', () => r.listRag())
+    post('rag-evals', ragEval.default({}), (b) => r.evaluateRag(b))
     get('runner', () =>
       t.queue.db
         .prepare(

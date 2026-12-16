@@ -9,6 +9,7 @@ const tones: Record<string, string> = {
   知识库: 'green',
   'AMD 文档': 'orange',
   技能: 'cyan',
+  回归: 'neutral',
 }
 
 type Props = {
@@ -34,7 +35,7 @@ export function StartPage({ mock, onSelect }: Props) {
               type="button"
               className="start-item"
               aria-label={label}
-              data-tone={tones[label]}
+              data-tone={tones[label] ?? 'neutral'}
               onClick={() => onSelect(label)}
             >
               <Icon aria-hidden="true" />

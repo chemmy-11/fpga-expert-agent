@@ -95,14 +95,21 @@ for (const [width, height] of [
         await click('展开工作台')
       await page.locator('aside.right-side').waitFor()
     }
+    const activeTab = page.locator(
+      'aside.right-side [role="tab"][aria-selected="true"]',
+    )
     const openSection = async (name: string) => {
       await ensureSidebar()
-      const title = page.locator('aside.right-side .side-title b')
-      if ((await title.textContent()) !== name)
+      if ((await activeTab.textContent()) === name) return
+      const tab = page.getByRole('tab', { name, exact: true })
+      if (await tab.count()) await tab.first().click()
+      else {
+        await page.getByRole('tab', { name: '开始', exact: true }).click()
         await page
-          .getByRole('button', { name: '打开' + name + '面板', exact: true })
+          .locator(`aside.right-side .start-item[aria-label="${name}"]`)
           .click()
-      await expect(title).toHaveText(name)
+      }
+      await expect(activeTab).toHaveText(name)
     }
     const closeSidebar = async () => {
       await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
@@ -178,9 +185,7 @@ for (const [width, height] of [
       await expect(page.getByLabel('目标与范围')).toHaveValue(/时序建议/)
       await closeSidebar()
       await click('预览代码建议')
-      await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-        '编辑',
-      )
+      await expect(activeTab).toHaveText('编辑')
       await click('top.v')
       await page.getByText(/载入代码块 1/).click()
       await click('生成差异')

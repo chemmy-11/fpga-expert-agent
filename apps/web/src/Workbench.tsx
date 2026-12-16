@@ -9,6 +9,7 @@ import {
   Search,
   Plus,
   ArrowUpRight,
+  GitCompare,
 } from 'lucide-react'
 import type { ContextPlan } from '../../../packages/contracts/src/index.ts'
 type Props = {
@@ -19,7 +20,9 @@ type Props = {
   mode: string
   seed: string
   initial: string
-  onSection: (section: string) => void
+  initialJobId?: string
+  jobVersion?: number
+  onSection: (section: string, jobId?: string) => void
   seedVersion?: number
   active?: boolean
   request: (p: string, b?: unknown, mock?: boolean) => Promise<any>
@@ -33,6 +36,7 @@ export const workbenchSections = [
   ['知识库', BookOpen],
   ['AMD 文档', Search],
   ['技能', ShieldCheck],
+  ['回归', GitCompare],
 ] as const
 const labels: Record<string, string> = {
   diag: '约束诊断',
@@ -67,6 +71,8 @@ export function Workbench({
   mode,
   seed,
   initial,
+  initialJobId,
+  jobVersion = 0,
   onSection,
   seedVersion = 0,
   active: live = true,
@@ -82,12 +88,14 @@ export function Workbench({
         (m) => m[1],
       )
     : []
-  const [section, tab] = useState(initial),
+  // A page owns one fixed section. Navigating inside it opens another tab
+  // through onSection, so this instance keeps its own type and state intact.
+  const [section] = useState(initial),
     [error, err] = useState(''),
     [notice, note] = useState('')
   const [items, setItems] = useState<any[]>([]),
     [detail, show] = useState<any>(),
-    [active, select] = useState(''),
+    [active, select] = useState(initialJobId ?? ''),
     [busy, lock] = useState(false)
   const [tasks, setTasks] = useState<any[]>([]),
     [jobs, setJobs] = useState<any[]>([])
@@ -114,25 +122,8 @@ export function Workbench({
       lock(false)
     }
   }
-  function go(s: string) {
-    tab(s)
-    onSection(s)
-    select('')
-    show(undefined)
-    setLog(undefined)
-    approve(undefined)
-    setItems([])
-    err('')
-    note('')
-  }
-  useEffect(() => {
-    if (initial !== section) go(initial)
-    // Switching sections from the dock asks the panel to start clean.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial])
   useEffect(() => {
     if (!seedVersion || !fromAnswer || initial !== '任务') return
-    tab('任务')
     newTask(true)
     renewDraft((nonce) => nonce + 1)
     revise(undefined)
@@ -142,6 +133,12 @@ export function Workbench({
     note('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedVersion])
+  useEffect(() => {
+    if (section !== '作业' || !initialJobId || !jobVersion) return
+    select(initialJobId)
+    show(undefined)
+    setLog(undefined)
+  }, [initialJobId, jobVersion, section])
   useEffect(() => {
     if (!live) return
     let valid = true
@@ -222,10 +219,7 @@ export function Workbench({
   const taskList = async () => setTasks(await request('tasks/' + pid))
   const kbList = async () => setItems(await request('knowledge/' + pid))
   const editList = async () => history(await request('changes/' + sid))
-  const openLog = (id: string) => {
-    go('作业')
-    select(id)
-  }
+  const openLog = (id: string) => onSection('作业', id)
   const toggle = (id: string) => {
     const ids = plan.knowledge ?? []
     update({

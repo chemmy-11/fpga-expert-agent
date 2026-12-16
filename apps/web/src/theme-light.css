@@ -91,21 +91,12 @@
   color: #1d2633;
 }
 
-:root[data-theme='light'] .hero {
-  border-color: #c6d7f0;
-  background: #e8f0fd;
-  color: #245fc4;
+:root[data-theme='light'] .welcome-line {
+  color: #1d2633;
 }
 
-:root[data-theme='light'] .prompts button {
-  background: #ffffff;
-  border-color: #d8dee8;
-  box-shadow: 0 2px 7px #1b33520a;
-}
-
-:root[data-theme='light'] .prompts button:hover {
-  background: #f1f6fe;
-  border-color: #8aa8d6;
+:root[data-theme='light'] .welcome-line[data-mode='build'] {
+  color: #17457f;
 }
 
 :root[data-theme='light'] .box {
@@ -373,45 +364,65 @@
   color: #1d2633;
 }
 
-:root[data-theme='light'] .side-head {
+:root[data-theme='light'] .dock-top {
   background: #f7f9fc;
   border-bottom-color: #d8dee8;
   color: #5b6576;
 }
 
-:root[data-theme='light'] .side-title b {
-  color: #1d2633;
-}
-
-:root[data-theme='light'] .side-head-actions button {
+:root[data-theme='light'] .dock-tab-item {
   color: #4b5b70;
-}
-
-:root[data-theme='light'] .side-head-actions button:hover {
-  background: #e7eef9;
-  color: #163f7a;
-}
-
-:root[data-theme='light'] .side-rail {
-  background: #f0f3f8;
-  border-left-color: #d8dee8;
-}
-
-:root[data-theme='light'] .side-rail button {
-  color: #526075;
   background: transparent;
 }
 
-:root[data-theme='light'] .side-rail button:hover {
+:root[data-theme='light'] .right-side .dock-tab-item:hover {
   color: #163f7a;
-  background: #e3ecfa;
+  background: #e7eef9;
 }
 
-:root[data-theme='light'] .side-rail button.active,
-:root[data-theme='light'] .side-rail button[aria-pressed='true'] {
-  color: #194a91;
-  background: #dce9fc;
-  box-shadow: inset 0 0 0 1px #9dbbe7;
+:root[data-theme='light'] .right-side .dock-tab-item.active {
+  color: #163f7a;
+  background: #e3ecfa;
+  box-shadow: inset 0 0 0 1px #b6c9e6;
+}
+
+:root[data-theme='light'] .right-side .dock-tab {
+  color: inherit;
+}
+
+:root[data-theme='light'] .right-side .dock-tab:hover {
+  color: inherit;
+  background: transparent;
+}
+
+:root[data-theme='light'] .dock-tab-close {
+  color: #5f6c7f;
+  background: transparent;
+}
+
+:root[data-theme='light'] .right-side .dock-tab-item.active .dock-tab-close {
+  color: #4b5b70;
+}
+
+:root[data-theme='light'] .right-side .dock-tab-close:hover {
+  color: #163f7a;
+  background: #dce7f6;
+}
+
+:root[data-theme='light'] .right-side .dock-tab-add,
+:root[data-theme='light'] .right-side .dock-collapse {
+  color: #4b5b70;
+  background: transparent;
+}
+
+:root[data-theme='light'] .right-side .dock-tab-add:hover,
+:root[data-theme='light'] .right-side .dock-collapse:hover {
+  color: #163f7a;
+  background: #e7eef9;
+}
+
+:root[data-theme='light'] .dock-top-actions {
+  border-left-color: #d8dee8;
 }
 
 :root[data-theme='light'] .resize-grip {

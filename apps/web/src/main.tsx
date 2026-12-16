@@ -1,5 +1,11 @@
 import { createRoot } from 'react-dom/client'
-import { useState, useEffect, useRef, type CSSProperties } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import {
   Square,
   Cpu,
@@ -14,14 +20,12 @@ import {
   FileCode2,
   MessageSquare,
   Plus,
+  X,
   ArrowUpRight,
   FlaskConical,
   Check,
   Copy,
   Terminal,
-  Layers,
-  ScanLine,
-  CircuitBoard,
   Settings as SettingsIcon,
   GripVertical,
   Compass,
@@ -40,6 +44,7 @@ import { Workbench, workbenchSections } from './Workbench.tsx'
 import { Explorer } from './Explorer.tsx'
 import { Settings as SettingsPanel } from './Settings.tsx'
 import { StartPage } from './StartPage.tsx'
+import { RegressionPanel } from './Regression.tsx'
 import {
   applyTheme,
   readTheme,
@@ -73,6 +78,109 @@ async function request(path: string, body?: unknown, mock = true) {
   if (!r.ok) throw Error(json.error?.message ?? '请求失败')
   return json.data
 }
+
+const START_TAB_ID = 'start'
+
+type StartTab = { id: typeof START_TAB_ID; kind: 'start'; label: string }
+type SectionTab = {
+  id: string
+  kind: 'section'
+  section: string
+  label: string
+  /** Answer text handed to this page only; cleared when the conversation changes. */
+  seed?: string
+  seedVersion?: number
+  /** Job selected by an in-workbench "view job" navigation. */
+  jobId?: string
+  jobVersion?: number
+}
+type ReferenceTab = {
+  id: string
+  kind: 'reference'
+  label: string
+  citation: Citation
+}
+type DockTab = StartTab | SectionTab | ReferenceTab
+
+const startTab: StartTab = { id: START_TAB_ID, kind: 'start', label: '开始' }
+
+function sectionTabId(section: string) {
+  return 'section:' + section
+}
+function referenceTabId(citation: Citation) {
+  return 'reference:' + citation.id
+}
+function makeSectionTab(section: string, seed?: string): SectionTab {
+  return {
+    id: sectionTabId(section),
+    kind: 'section',
+    section,
+    label: section,
+    seed,
+    seedVersion: seed === undefined ? undefined : 1,
+  }
+}
+function makeReferenceTab(citation: Citation): ReferenceTab {
+  return {
+    id: referenceTabId(citation),
+    kind: 'reference',
+    label: '引用详情',
+    citation,
+  }
+}
+function tabDomId(id: string, part: 'tab' | 'panel') {
+  return `${part}-${encodeURIComponent(id)}`
+}
+function tabIcon(tab: DockTab) {
+  if (tab.kind === 'start') return Compass
+  if (tab.kind === 'reference') return FileCode2
+  return (
+    workbenchSections.find(
+      ([sectionName]) => sectionName === tab.section,
+    )?.[1] ?? Compass
+  )
+}
+
+function ReferenceDetails({
+  reference,
+  onCompare,
+}: {
+  reference: Citation
+  onCompare: (reference: Citation) => void
+}) {
+  const [copiedKey, setCopiedKey] = useState('')
+  const contentKey = [
+    reference.id,
+    reference.sha,
+    reference.locator,
+    reference.title,
+    reference.text.length,
+    reference.text.slice(0, 64),
+  ].join(':')
+  const copied = copiedKey === contentKey
+  return (
+    <div className="details side-details">
+      <small>{reference.locator}</small>
+      <h3>{reference.title}</h3>
+      <pre>{reference.text}</pre>
+      {reference.mountId && (
+        <button onClick={() => onCompare(reference)}>对比当前源码</button>
+      )}
+      <small>片段 SHA-256</small>
+      <code>{reference.sha}</code>
+      <button
+        onClick={async () => {
+          await navigator.clipboard.writeText(reference.text)
+          setCopiedKey(contentKey)
+        }}
+      >
+        {copied ? <Check /> : <Copy />}
+        {copied ? '已复制' : '复制片段'}
+      </button>
+    </div>
+  )
+}
+
 function App() {
   const [store, setStore] = useState<Snapshot>({
     cursor: 0,
@@ -87,6 +195,8 @@ function App() {
   const [draft, setDraft] = useState('')
   const [left, setLeft] = useState(window.innerWidth >= 960)
   const [right, setRight] = useState(false)
+  const [tabs, setTabs] = useState<DockTab[]>(() => [startTab])
+  const [activeTabId, setActiveTabId] = useState(START_TAB_ID)
   const [rightWidth, setRightWidth] = useState(() => {
     try {
       const saved = Number(localStorage.getItem('fpe.right.width'))
@@ -100,17 +210,16 @@ function App() {
   const [resizing, setResizing] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeMode>(() => readTheme())
-  const [reference, setReference] = useState<Citation>()
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
   const [error, setError] = useState('')
-  const [copied, setCopied] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   const bottom = useRef<HTMLDivElement>(null)
   const leftNavRef = useRef<HTMLElement>(null)
   const leftOpenRef = useRef<HTMLButtonElement>(null)
   const rightDockRef = useRef<HTMLDivElement>(null)
   const rightOpenRef = useRef<HTMLButtonElement>(null)
+  const activeTabRef = useRef<HTMLButtonElement>(null)
   const current = store.sessions.find((s) => s.id === sid)
   const pid = current?.projectId ?? project
   const kind = current?.mode ?? mode
@@ -120,9 +229,6 @@ function App() {
   const [preview, setPreview] = useState<Omit<Citation, 'id'>>()
   const [estimate, setEstimate] = useState('')
   const [plan, setPlan] = useState<ContextPlan>(emptyPlan)
-  const [answerSeed, setAnswerSeed] = useState('')
-  const [answerSeedVersion, setAnswerSeedVersion] = useState(0)
-  const [panel, setPanel] = useState('')
   const [explorer, setExplorer] = useState('')
   const [compare, setCompare] = useState<Citation>()
   const [attached, setAttached] = useState(false)
@@ -191,17 +297,10 @@ function App() {
       clearTimeout(timer)
     }
   }, [plan, pid, sid, draft, attached, running, store.mock])
-  const prompts = [
-    ['工程概览', '工程的顶层和器件是什么？', Layers],
-    ['约束检查', 'XDC 约束文件在哪里？', ScanLine],
-    ...(store.mock && pid === 'prj13'
-      ? [['仿真判据', '仲裁器仿真如何判定通过？', FlaskConical]]
-      : []),
-  ] as const
   function widthLimit() {
     return Math.min(
       760,
-      Math.max(320, window.innerWidth - 48 - (left ? 244 : 0) - 320),
+      Math.max(320, window.innerWidth - (left ? 244 : 0) - 320),
     )
   }
   function nudgeWidth(delta: number) {
@@ -209,20 +308,102 @@ function App() {
       Math.round(Math.min(widthLimit(), Math.max(320, width + delta))),
     )
   }
-  function showSection(section: string) {
-    setReference(undefined)
-    setAnswerSeed('')
-    setPanel(section)
+  function activateStart() {
+    setActiveTabId(START_TAB_ID)
     setRight(true)
     if (innerWidth < 960) setLeft(false)
   }
-  function openDraft(text: string, section: string) {
-    setAnswerSeed(text)
-    setAnswerSeedVersion((version) => version + 1)
-    setReference(undefined)
-    setPanel(section)
+  function showSection(section: string, jobId?: string) {
+    if (store.mock || !section) {
+      activateStart()
+      return
+    }
+    const id = sectionTabId(section)
+    setTabs((previous) => {
+      const existing = previous.find((tab) => tab.id === id)
+      if (!existing) {
+        const next = makeSectionTab(section)
+        if (jobId) {
+          next.jobId = jobId
+          next.jobVersion = 1
+        }
+        return [...previous, next]
+      }
+      if (!jobId) return previous
+      return previous.map((tab) =>
+        tab.id === id && tab.kind === 'section'
+          ? { ...tab, jobId, jobVersion: (tab.jobVersion ?? 0) + 1 }
+          : tab,
+      )
+    })
+    setActiveTabId(id)
     setRight(true)
     if (innerWidth < 960) setLeft(false)
+  }
+  function openReferenceTab(citation: Citation) {
+    const id = referenceTabId(citation)
+    setTabs((previous) => {
+      const existing = previous.find((tab) => tab.id === id)
+      if (!existing) return [...previous, makeReferenceTab(citation)]
+      return previous.map((tab) =>
+        tab.id === id && tab.kind === 'reference' ? { ...tab, citation } : tab,
+      )
+    })
+    setActiveTabId(id)
+    setRight(true)
+  }
+  function openDraft(text: string, section: string) {
+    if (store.mock) {
+      activateStart()
+      return
+    }
+    const id = sectionTabId(section)
+    setTabs((previous) => {
+      if (previous.some((tab) => tab.id === id))
+        return previous.map((tab) =>
+          tab.id === id && tab.kind === 'section'
+            ? { ...tab, seed: text, seedVersion: (tab.seedVersion ?? 0) + 1 }
+            : tab,
+        )
+      return [...previous, makeSectionTab(section, text)]
+    })
+    setActiveTabId(id)
+    setRight(true)
+    if (innerWidth < 960) setLeft(false)
+  }
+  function focusTab(id: string) {
+    document.getElementById(tabDomId(id, 'tab'))?.focus()
+  }
+  function closeTab(id: string) {
+    const index = tabs.findIndex((tab) => tab.id === id)
+    if (index < 0 || tabs[index].kind === 'start') return
+    const nextTabs = tabs.filter((tab) => tab.id !== id)
+    let nextActive = activeTabId
+    if (activeTabId === id) {
+      // Prefer the tab on the right; fall back to the left, then to 开始.
+      nextActive =
+        nextTabs[index]?.id ?? nextTabs[index - 1]?.id ?? START_TAB_ID
+      setActiveTabId(nextActive)
+    }
+    setTabs(nextTabs)
+    focusTab(nextActive)
+  }
+  function onTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    let next = -1
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+    else if (event.key === 'ArrowLeft')
+      next = (index - 1 + tabs.length) % tabs.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = tabs.length - 1
+    else return
+    event.preventDefault()
+    const target = tabs[next]
+    if (!target) return
+    setActiveTabId(target.id)
+    focusTab(target.id)
   }
   function closeLeftNav() {
     const restoreFocus = !!leftNavRef.current?.contains(document.activeElement)
@@ -234,7 +415,6 @@ function App() {
       document.activeElement,
     )
     setRight(false)
-    setAnswerSeed('')
     if (restoreFocus) requestAnimationFrame(() => rightOpenRef.current?.focus())
   }
   function toggleRight() {
@@ -249,16 +429,27 @@ function App() {
     setStore((prev) => (data.cursor >= prev.cursor ? data : prev))
   }
   function select(id: string, p = pid, m = kind) {
+    const switching = id !== sid || p !== pid || m !== kind
     if (sid !== id) setMessages([])
     setProject(p)
     setMode(m)
     setSid(id)
     location.hash = id
-    setReference(undefined)
-    if (innerWidth < 1280) {
-      setRight(false)
-      setAnswerSeed('')
-    }
+    if (switching)
+      setTabs((previous) =>
+        previous.map((tab) =>
+          tab.kind === 'section'
+            ? {
+                ...tab,
+                seed: undefined,
+                seedVersion: 0,
+                jobId: undefined,
+                jobVersion: undefined,
+              }
+            : tab,
+        ),
+      )
+    if (innerWidth < 1280) setRight(false)
     setError('')
     if (innerWidth < 960) setLeft(false)
     input.current?.focus()
@@ -312,6 +503,13 @@ function App() {
     return () => window.removeEventListener('resize', clamp)
   }, [left, right])
   useEffect(() => {
+    if (!right) return
+    activeTabRef.current?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }, [activeTabId, tabs.length, right])
+  useEffect(() => {
     applyTheme(theme)
     saveTheme(theme)
     return watchSystemTheme(theme, () => applyTheme('system'))
@@ -319,7 +517,7 @@ function App() {
   useEffect(() => {
     if (!resizing) return
     const move = (event: PointerEvent) => {
-      const width = window.innerWidth - event.clientX - 48
+      const width = window.innerWidth - event.clientX
       setRightWidth(Math.round(Math.min(widthLimit(), Math.max(320, width))))
     }
     const stop = () => setResizing(false)
@@ -436,11 +634,10 @@ function App() {
       input.current?.focus()
     }
   }
-  const shownPanel = store.mock ? '' : panel
-  const SectionIcon =
-    workbenchSections.find(
-      ([sectionName]) => sectionName === shownPanel,
-    )?.[1] ?? Compass
+  const welcomeLine =
+    kind === 'build'
+      ? '把每一步改动，写成可复核的证据。'
+      : '把工程里的疑问，聊成可验证的答案。'
   const modelLabel = store.mock
     ? 'Mock'
     : store.model === 'offline'
@@ -604,33 +801,9 @@ function App() {
         <section>
           {!messages.length ? (
             <div className="welcome">
-              <div className="hero">
-                <CircuitBoard size={34} />
-              </div>
-              <h1>从工程里找答案</h1>
-              <p>
-                {options?.name} ·{' '}
-                {store.mock
-                  ? '只读示例，回答附带来源'
-                  : attached
-                    ? '将随问题发送下方工程快照'
-                    : '默认仅发送对话，可选择附加工程快照'}
+              <p className="welcome-line" data-mode={kind}>
+                {welcomeLine}
               </p>
-              <div className="prompts">
-                {prompts.map(([name, q, Icon]: any) => (
-                  <button
-                    key={name}
-                    onClick={() =>
-                      store.mock || attached ? ask(q) : setDraft(q)
-                    }
-                    disabled={busy}
-                  >
-                    <Icon />
-                    <strong>{name}</strong>
-                    <span>{q}</span>
-                  </button>
-                ))}
-              </div>
             </div>
           ) : (
             <article>
@@ -650,8 +823,7 @@ function App() {
                           key={j}
                           className="inline-ref"
                           onClick={() => {
-                            setReference(r)
-                            setRight(true)
+                            openReferenceTab(r)
                           }}
                         >
                           {r.title} {r.start ? 'L' + r.start : ''}
@@ -673,9 +845,7 @@ function App() {
                         key={f.id}
                         className="ref"
                         onClick={() => {
-                          setReference(f)
-                          setRight(true)
-                          setCopied(false)
+                          openReferenceTab(f)
                         }}
                       >
                         <FileCode2 />
@@ -721,9 +891,7 @@ function App() {
                     <button
                       className="ref"
                       onClick={() => {
-                        setReference(m.ref)
-                        setCopied(false)
-                        setRight(true)
+                        if (m.ref) openReferenceTab(m.ref)
                       }}
                     >
                       <FileCode2 />
@@ -838,8 +1006,7 @@ function App() {
               {preview && (
                 <button
                   onClick={() => {
-                    setReference({ ...preview, id: 'preview' })
-                    setRight(true)
+                    openReferenceTab({ ...preview, id: 'preview' })
                   }}
                 >
                   预览发送内容
@@ -965,7 +1132,7 @@ function App() {
               setResizing(true)
             }}
             onLostPointerCapture={() => setResizing(false)}
-            onDoubleClick={() => setRightWidth(420)}
+            onDoubleClick={() => setRightWidth(Math.min(420, widthLimit()))}
             onKeyDown={(e) => {
               if (e.key === 'ArrowLeft') {
                 e.preventDefault()
@@ -984,112 +1151,144 @@ function App() {
           >
             <GripVertical />
           </div>
-          <div className="side-head">
-            <div className="side-title">
-              {reference ? <FileCode2 /> : <SectionIcon />}
-              <b>{reference ? '引用详情' : shownPanel || '开始'}</b>
+          <div className="dock-top">
+            <div
+              className="dock-tab-list"
+              role="tablist"
+              aria-label="工作台页面"
+            >
+              {tabs.map((tab, index) => {
+                const selected = activeTabId === tab.id
+                const TabIcon = tabIcon(tab)
+                return (
+                  <div
+                    key={tab.id}
+                    className={'dock-tab-item' + (selected ? ' active' : '')}
+                    role="presentation"
+                    data-kind={tab.kind}
+                  >
+                    <button
+                      ref={selected ? activeTabRef : undefined}
+                      type="button"
+                      role="tab"
+                      id={tabDomId(tab.id, 'tab')}
+                      aria-selected={selected}
+                      aria-controls={tabDomId(tab.id, 'panel')}
+                      tabIndex={selected ? 0 : -1}
+                      className="dock-tab"
+                      data-tab-id={tab.id}
+                      title={
+                        tab.kind === 'reference'
+                          ? `${tab.citation.title} · ${tab.citation.locator}`
+                          : tab.label
+                      }
+                      onClick={() => setActiveTabId(tab.id)}
+                      onKeyDown={(event) => onTabKeyDown(event, index)}
+                    >
+                      <TabIcon aria-hidden="true" />
+                      <span className="dock-tab-label">{tab.label}</span>
+                    </button>
+                    {tab.kind !== 'start' && (
+                      <button
+                        type="button"
+                        className="dock-tab-close"
+                        aria-label={`关闭${tab.label}页面`}
+                        title={`关闭${tab.label}页面`}
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          closeTab(tab.id)
+                        }}
+                      >
+                        <X aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
             </div>
-            <div className="side-head-actions">
+            <button
+              type="button"
+              className="dock-tab-add"
+              aria-label="打开开始页面"
+              title="开始页面"
+              onClick={activateStart}
+            >
+              <Plus aria-hidden="true" />
+            </button>
+            <div className="dock-top-actions">
               <button
+                type="button"
+                className="dock-collapse"
                 aria-label="收起侧栏"
                 title="收起侧栏"
                 onClick={collapseRight}
               >
-                <PanelRightClose />
+                <PanelRightClose aria-hidden="true" />
               </button>
             </div>
           </div>
           <div className="side-content">
-            {reference ? (
-              <div className="details side-details">
-                <small>{reference.locator}</small>
-                <h3>{reference.title}</h3>
-                <pre>{reference.text}</pre>
-                {reference.mountId && (
-                  <button
-                    onClick={() => {
-                      setCompare(reference)
-                      setExplorer('文件')
-                    }}
-                  >
-                    对比当前源码
-                  </button>
-                )}
-                <small>片段 SHA-256</small>
-                <code>{reference.sha}</code>
-                <button
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(reference.text)
-                    setCopied(true)
-                  }}
-                >
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? '已复制' : '复制片段'}
-                </button>
-              </div>
-            ) : shownPanel ? (
-              <Workbench
-                key={`${pid}:${sid}:${kind}`}
-                pid={pid}
-                sid={sid}
-                mode={kind}
-                seed={answerSeed || draft}
-                fromAnswer={!!answerSeed}
-                initial={shownPanel}
-                onSection={setPanel}
-                seedVersion={answerSeedVersion}
-                active={right}
-                request={request}
-                plan={plan}
-                update={setPlan}
-                createBuild={async () => {
-                  const s = await request(
-                    'sessions',
-                    { projectId: pid, mode: 'build' },
-                    false,
-                  )
-                  setStore(snapshot.parse(await request('bootstrap')))
-                  select(s.id, pid, 'build')
-                }}
-              />
-            ) : (
-              <StartPage mock={store.mock} onSelect={showSection} />
-            )}
-          </div>
-        </aside>
-        <div className="side-rail" role="toolbar" aria-label="工作台分区">
-          <button
-            aria-label="打开开始页面"
-            title="开始"
-            aria-pressed={right && !reference && shownPanel === ''}
-            className={right && !reference && shownPanel === '' ? 'active' : ''}
-            onClick={() => {
-              if (right && !reference && shownPanel === '') collapseRight()
-              else showSection('')
-            }}
-          >
-            <Compass />
-          </button>
-          {!store.mock &&
-            workbenchSections.map(([sectionName, Icon]) => {
-              const selected = right && !reference && shownPanel === sectionName
+            {tabs.map((tab) => {
+              const selected = activeTabId === tab.id
               return (
-                <button
-                  key={sectionName}
-                  aria-label={'打开' + sectionName + '面板'}
-                  title={sectionName}
-                  aria-pressed={selected}
-                  className={selected ? 'active' : ''}
-                  onClick={() => {
-                    if (selected) collapseRight()
-                    else showSection(sectionName)
-                  }}
+                <div
+                  key={tab.id}
+                  id={tabDomId(tab.id, 'panel')}
+                  className="side-page"
+                  role="tabpanel"
+                  aria-labelledby={tabDomId(tab.id, 'tab')}
+                  data-tab-id={tab.id}
+                  hidden={!selected}
                 >
-                  <Icon />
-                </button>
+                  {tab.kind === 'start' ? (
+                    <StartPage mock={store.mock} onSelect={showSection} />
+                  ) : tab.kind === 'reference' ? (
+                    <ReferenceDetails
+                      reference={tab.citation}
+                      onCompare={(reference) => {
+                        setCompare(reference)
+                        setExplorer('文件')
+                      }}
+                    />
+                  ) : tab.section === '回归' ? (
+                    <RegressionPanel
+                      pid={pid}
+                      request={request}
+                      active={right && selected}
+                    />
+                  ) : (
+                    <Workbench
+                      key={`${tab.id}:${pid}:${sid}:${kind}`}
+                      pid={pid}
+                      sid={sid}
+                      mode={kind}
+                      seed={tab.seed ?? draft}
+                      fromAnswer={tab.seed !== undefined}
+                      initial={tab.section}
+                      initialJobId={tab.jobId}
+                      jobVersion={tab.jobVersion}
+                      onSection={showSection}
+                      seedVersion={tab.seedVersion ?? 0}
+                      active={right && selected}
+                      request={request}
+                      plan={plan}
+                      update={setPlan}
+                      createBuild={async () => {
+                        const s = await request(
+                          'sessions',
+                          { projectId: pid, mode: 'build' },
+                          false,
+                        )
+                        setStore(snapshot.parse(await request('bootstrap')))
+                        select(s.id, pid, 'build')
+                      }}
+                    />
+                  )}
+                </div>
               )
             })}
-        </div>
+          </div>
+        </aside>
       </div>
       {settingsOpen && (
         <SettingsPanel
@@ -1101,7 +1300,7 @@ function App() {
           }
           theme={theme}
           onThemeChange={setTheme}
-          version="1.0.2"
+          version="1.1.0"
         />
       )}
     </div>

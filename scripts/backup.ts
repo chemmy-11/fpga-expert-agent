@@ -23,6 +23,10 @@ const tables = [
   'kb_sources',
   'changes',
   'skill_bundles',
+  'regressions',
+  'regression_candidates',
+  'regression_matrices',
+  'rag_evaluations',
 ]
 function verify(file: string) {
   const copy = new Database(file, { readonly: true, fileMustExist: true })
@@ -30,7 +34,7 @@ function verify(file: string) {
     if (
       copy.pragma('integrity_check', { simple: true }) !== 'ok' ||
       (copy.pragma('foreign_key_check') as unknown[]).length ||
-      copy.pragma('user_version', { simple: true }) !== 1
+      copy.pragma('user_version', { simple: true }) !== 2
     )
       throw Error('database integrity failed')
     return Object.fromEntries(

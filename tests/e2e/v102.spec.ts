@@ -109,17 +109,19 @@ test('v1.0.2: DSH start page, sliding sidebars and top mode switch', async ({
     await page.getByRole('button', { name: '展开工作台', exact: true }).click()
     const dock = page.locator('.right-dock')
     const sidebar = page.locator('aside.right-side')
-    const title = page.locator('aside.right-side .side-title b')
+    const activeTab = page.locator(
+      'aside.right-side [role="tab"][aria-selected="true"]',
+    )
     const startItems = page.locator('aside.right-side .start-item')
     await expect(sidebar).toBeVisible()
-    await expect(title).toHaveText('开始')
+    await expect(activeTab).toHaveText('开始')
     await expect(page.locator('aside.right-side .start-mark')).toBeVisible()
-    await expect(startItems).toHaveCount(6)
+    await expect(startItems).toHaveCount(7)
     expect(
       await startItems.evaluateAll((els) =>
         els.map((el) => el.getAttribute('aria-label')),
       ),
-    ).toEqual(['任务', '作业', '编辑', '知识库', 'AMD 文档', '技能'])
+    ).toEqual(['任务', '作业', '编辑', '知识库', 'AMD 文档', '技能', '回归'])
     await page.waitForTimeout(350)
     await page.screenshot({ path: info.outputPath('v102-start-dark.png') })
 
@@ -127,12 +129,12 @@ test('v1.0.2: DSH start page, sliding sidebars and top mode switch', async ({
     await page
       .locator('aside.right-side .start-item[aria-label="编辑"]')
       .click()
-    await expect(title).toHaveText('编辑')
+    await expect(activeTab).toHaveText('编辑')
     await page
       .getByRole('button', { name: '打开开始页面', exact: true })
       .click()
-    await expect(title).toHaveText('开始')
-    await expect(startItems).toHaveCount(6)
+    await expect(activeTab).toHaveText('开始')
+    await expect(startItems).toHaveCount(7)
 
     // Right sidebar slides away and becomes inert when collapsed.
     await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
@@ -180,7 +182,7 @@ test('v1.0.2: DSH start page, sliding sidebars and top mode switch', async ({
     await expect(nav).toBeVisible()
     await expect
       .poll(async () => (await sidebar.boundingBox())!.width)
-      .toBeLessThanOrEqual(688)
+      .toBeLessThanOrEqual(736)
     await expect
       .poll(async () => (await sidebar.boundingBox())!.width)
       .toBeGreaterThanOrEqual(320)
@@ -256,7 +258,7 @@ test('v1.0.2: settings primary navigation and light theme switching', async ({
     await categories.getByRole('button', { name: '关于', exact: true }).click()
     const about = page.locator('.settings-about')
     await expect(about).toContainText('FPGA Expert Agent')
-    await expect(about).toContainText('v1.0.2')
+    await expect(about).toContainText('v1.1.0')
     await expect(about).toContainText('本机单机试用限定')
     await expect(about).toContainText('保存在本机浏览器')
     await expect(about).toContainText('硬件访问')
@@ -292,9 +294,9 @@ test('v1.0.2: settings primary navigation and light theme switching', async ({
 
     await page.getByRole('button', { name: '展开工作台', exact: true }).click()
     await expect(page.locator('aside.right-side')).toBeVisible()
-    await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '开始',
-    )
+    await expect(
+      page.locator('aside.right-side [role="tab"][aria-selected="true"]'),
+    ).toHaveText('开始')
     await page.waitForTimeout(350)
     await page.screenshot({ path: info.outputPath('v102-start-light.png') })
 

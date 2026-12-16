@@ -105,9 +105,9 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
       .poll(async () => (await sidebar.boundingBox())!.width)
       .toBeGreaterThan(startWidth + 40)
     const resizedWidth = (await sidebar.boundingBox())!.width
-    await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '开始',
-    )
+    await expect(
+      page.locator('aside.right-side [role="tab"][aria-selected="true"]'),
+    ).toHaveText('开始')
     await expect(
       page.locator('aside.right-side .start-item[aria-label="任务"]'),
     ).toBeVisible()
@@ -173,9 +173,9 @@ test('v1.0.1: native folder picker, resizable sidebar and custom provider', asyn
       exact: true,
     })
     await taskDraft.click()
-    await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '任务',
-    )
+    await expect(
+      page.locator('aside.right-side [role="tab"][aria-selected="true"]'),
+    ).toHaveText('任务')
     const goal = page.getByLabel('目标与范围')
     await goal.fill('旧草稿内容')
     await taskDraft.click()
@@ -269,11 +269,11 @@ test('v1.0.1: workbench editor state is reset when the selected session changes'
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('button', { name: '展开工作台', exact: true }).click()
     await page
-      .getByRole('button', { name: '打开编辑面板', exact: true })
+      .locator('aside.right-side .start-item[aria-label="编辑"]')
       .click()
-    await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '编辑',
-    )
+    await expect(
+      page.locator('aside.right-side [role="tab"][aria-selected="true"]'),
+    ).toHaveText('编辑')
     await page
       .getByRole('button', { name: '新建 Build 会话', exact: true })
       .click()
@@ -287,9 +287,9 @@ test('v1.0.1: workbench editor state is reset when the selected session changes'
     await expect(
       page.getByRole('button', { name: '新建 Build 会话', exact: true }),
     ).toBeVisible()
-    await expect(page.locator('aside.right-side .side-title b')).toHaveText(
-      '编辑',
-    )
+    await expect(
+      page.locator('aside.right-side [role="tab"][aria-selected="true"]'),
+    ).toHaveText('编辑')
   } finally {
     await page.close()
     await api.close()

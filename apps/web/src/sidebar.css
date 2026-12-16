@@ -20,10 +20,9 @@
     visibility 0s linear 0.28s;
 }
 
-/* DSH-style right workspace dock: icon rail, collapsible panel, drag resize. */
+/* DSH-style right workspace dock: tabbed panel, collapsible, drag resize. */
 .right-dock {
-  --dock-rail-width: 48px;
-  --dock-width: calc(var(--right-width, 420px) + var(--dock-rail-width));
+  --dock-width: var(--right-width, 420px);
   display: flex;
   flex: none;
   width: var(--dock-width);
@@ -53,7 +52,7 @@
   flex-direction: column;
   flex: none;
   height: 100%;
-  max-width: calc(100vw - 48px);
+  max-width: 100vw;
   min-height: 0;
   padding: 0;
   overflow: hidden;
@@ -64,46 +63,142 @@
   box-shadow: none;
   color: #f0f0f0;
 }
-.side-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-  height: 48px;
-  padding: 0 8px 0 14px;
-  background: #1c1c1c;
-  border-bottom: 1px solid #2b2b2b;
-  color: var(--muted);
-}
-.side-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-}
-.side-title svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--accent);
-}
-.side-title b {
-  min-width: 0;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: #f0f0f0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.side-head-actions {
+/* DSH-style page tabs along the top of the right dock. */
+.dock-top {
   display: flex;
   flex: none;
   align-items: center;
   gap: 2px;
+  height: 46px;
+  padding: 0 6px;
+  background: #1c1c1c;
+  border-bottom: 1px solid #2b2b2b;
+  color: var(--muted);
 }
-.side-head-actions button {
+.dock-tab-list {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dock-tab-list::-webkit-scrollbar {
+  display: none;
+}
+.dock-tab-item {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  max-width: 190px;
+  color: #9d9d9d;
+  background: transparent;
+  border-radius: 8px;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+}
+.dock-tab-item:hover {
+  color: #dedede;
+  background: #242424;
+}
+.dock-tab-item.active {
+  color: #f2f2f2;
+  background: #2c2c2c;
+  box-shadow: inset 0 0 0 1px #3e3e3e;
+}
+.dock-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 10px;
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+.dock-tab:hover {
+  color: inherit;
+  background: transparent;
+}
+.dock-tab > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.dock-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dock-tab-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  padding: 0;
+  color: #7e7e7e;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+.dock-tab-item.active .dock-tab-close {
+  color: #aaaaaa;
+}
+.dock-tab-close:hover {
+  color: #f2f2f2;
+  background: #454545;
+}
+.dock-tab-close > svg {
+  width: 12px;
+  height: 12px;
+}
+.dock-tab-add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: #9d9d9d;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+}
+.dock-tab-add:hover {
+  color: #f2f2f2;
+  background: #2c2c2c;
+}
+.dock-tab-add > svg {
+  width: 16px;
+  height: 16px;
+}
+.dock-top-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  margin-left: 4px;
+  padding-left: 6px;
+  border-left: 1px solid #2f2f2f;
+}
+.dock-collapse {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -111,15 +206,24 @@
   height: 30px;
   padding: 0;
   color: #a1a1a1;
+  background: transparent;
+  border: 0;
   border-radius: 7px;
 }
-.side-head-actions button:hover {
-  background: #2d2d2d;
+.dock-collapse:hover {
   color: #fff;
+  background: #2d2d2d;
 }
-.side-head-actions button svg {
+.dock-collapse > svg {
   width: 16px;
   height: 16px;
+}
+.dock-tab:focus-visible,
+.dock-tab-close:focus-visible,
+.dock-tab-add:focus-visible,
+.dock-collapse:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 .side-content {
   display: flex;
@@ -127,6 +231,17 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+.side-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.side-page[hidden] {
+  display: none !important;
 }
 .side-details {
   flex: 1;
@@ -152,53 +267,18 @@
   margin-top: 8px;
 }
 
-.side-rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 48px;
-  height: 100%;
-  padding: 8px 6px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background: #151515;
-  border-left: 1px solid #272727;
-  scrollbar-width: none;
+/* One short welcome line for new chat/build conversations. */
+.welcome-line {
+  margin: 0;
+  color: #e3e3e3;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.75;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
 }
-.side-rail::-webkit-scrollbar {
-  display: none;
-}
-.side-rail button {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  color: #959595;
-  background: transparent;
-  border-radius: 9px;
-}
-.side-rail button:hover {
-  color: #f2f2f2;
-  background: #242424;
-}
-.side-rail button.active,
-.side-rail button[aria-pressed='true'] {
-  color: #e4e4e4;
-  background: #2c2c2c;
-  box-shadow: inset 0 0 0 1px #444444;
-}
-.side-rail button svg {
-  width: 18px;
-  height: 18px;
-}
-.side-rail button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.welcome-line[data-mode='build'] {
+  color: #d7e0ea;
 }
 
 /* Width handle sticks out over the divider; keyboard reachable as a separator. */
@@ -492,7 +572,7 @@ body.resizing-panel * {
   color: #6a7586;
 }
 
-/* Smaller screens cannot afford a permanently docked rail: opening the
+/* Smaller screens cannot afford a permanently docked panel: opening the
    workbench becomes a right-side overlay that keeps the same resize + close
    interactions and is dismissed with the close button. */
 @media (max-width: 1279px) {
@@ -546,9 +626,16 @@ body.resizing-panel * {
   }
 }
 
+@media (max-width: 620px) {
+  .welcome-line {
+    font-size: 17px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .side-left,
   .right-dock,
+  .dock-tab-item,
   .mode-switch button {
     transition: none !important;
   }

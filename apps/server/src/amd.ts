@@ -48,7 +48,7 @@ export async function search(url: string, term: string) {
   const hello = await send('initialize', {
     protocolVersion: protocol,
     capabilities: {},
-    clientInfo: { name: 'fpe', version: '1.0.0' },
+    clientInfo: { name: 'fpe', version: '1.1.0' },
   })
   protocol = hello.protocolVersion
   await send('notifications/initialized')
